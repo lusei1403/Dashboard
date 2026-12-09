@@ -4,10 +4,9 @@
  */
 import { addDaysStr, todayStr, tomorrowStr, type DayStr, type TimeStr } from "@/lib/date";
 import { getCached, registerFetcher, revalidate, revalidateAll, updateCached } from "./cache";
-import { localSource } from "./local-source";
+import { getSource } from "./active-source";
 import { normalizeTodo, patchForStatus, statusForPlannedDate } from "./rules";
 import { createSampleDatabase, DB_VERSION, newId } from "./seed";
-import type { DataSource } from "./source";
 import type {
   CalendarEvent,
   Category,
@@ -20,36 +19,36 @@ import type {
   TodoStatus,
 } from "./types";
 
-/** Hier wird später die Datenbank eingesteckt. */
-const source: DataSource = localSource;
+/** Aktive Datenquelle: lokal (ohne Konto) oder Supabase (angemeldet) – siehe active-source.ts */
+const src = getSource;
 
 // ---------- Lesen ----------
 
 export async function getCategories(): Promise<Category[]> {
-  return source.listCategories();
+  return (await src()).listCategories();
 }
 
 /** Liefert alle To-dos; bringt dabei Spalten mit dem heutigen Datum in Einklang. */
 export async function getTodos(): Promise<Todo[]> {
   const today = todayStr();
-  const todos = await source.listTodos();
+  const todos = await (await src()).listTodos();
   const patches: { id: ID; patch: Partial<Todo> }[] = [];
   const normalized = todos.map((t) => {
     const n = normalizeTodo(t, today);
     if (n !== t) patches.push({ id: t.id, patch: n });
     return n;
   });
-  if (patches.length) await source.patchTodos(patches);
+  if (patches.length) await (await src()).patchTodos(patches);
   return normalized;
 }
 
 export async function getEvents(): Promise<CalendarEvent[]> {
-  const events = await source.listEvents();
+  const events = await (await src()).listEvents();
   return [...events].sort((a, b) => (a.date + a.start < b.date + b.start ? -1 : 1));
 }
 
 export async function getHealthEntries(): Promise<HealthEntry[]> {
-  return source.listHealth();
+  return (await src()).listHealth();
 }
 
 registerFetcher("categories", getCategories);
@@ -67,7 +66,7 @@ async function applyTodoPatches(patches: { id: ID; patch: Partial<Todo> }[]) {
   if (!patches.length) return;
   const map = new Map(patches.map((p) => [p.id, p.patch]));
   updateCached<Todo[]>("todos", (prev) => prev.map((t) => (map.has(t.id) ? { ...t, ...map.get(t.id) } : t)));
-  await source.patchTodos(patches);
+  await (await src()).patchTodos(patches);
   await revalidate("todos");
 }
 
@@ -84,13 +83,13 @@ export async function saveCategory(c: Omit<Category, "id"> & { id?: ID }): Promi
   updateCached<Category[]>("categories", (prev) =>
     prev.some((x) => x.id === cat.id) ? prev.map((x) => (x.id === cat.id ? cat : x)) : [...prev, cat],
   );
-  await source.upsertCategory(cat);
+  await (await src()).upsertCategory(cat);
   await revalidate("categories");
   return cat;
 }
 
 export async function deleteCategory(id: ID): Promise<void> {
-  await source.removeCategory(id);
+  await (await src()).removeCategory(id);
   await Promise.all([revalidate("categories"), revalidate("todos")]);
 }
 
@@ -116,7 +115,7 @@ export async function createTodo(input: TodoInput): Promise<Todo> {
   const todo = normalizeTodo(base, today);
   todo.order = nextOrder(todo.status, true);
   updateCached<Todo[]>("todos", (prev) => [...prev, todo]);
-  await source.insertTodo(todo);
+  await (await src()).insertTodo(todo);
   await revalidate("todos");
   return todo;
 }
@@ -130,7 +129,7 @@ export async function updateTodo(id: ID, patch: Partial<Todo>): Promise<void> {
 
 export async function deleteTodo(id: ID): Promise<void> {
   updateCached<Todo[]>("todos", (prev) => prev.filter((t) => t.id !== id));
-  await source.removeTodo(id);
+  await (await src()).removeTodo(id);
   await revalidate("todos");
 }
 
@@ -228,20 +227,20 @@ export async function restoreTodos(snapshot: Todo[]): Promise<void> {
 export async function createEvent(input: EventInput): Promise<CalendarEvent> {
   const ev: CalendarEvent = { ...input, id: newId("ev") };
   updateCached<CalendarEvent[]>("events", (prev) => [...prev, ev]);
-  await source.insertEvent(ev);
+  await (await src()).insertEvent(ev);
   await revalidate("events");
   return ev;
 }
 
 export async function updateEvent(id: ID, patch: Partial<EventInput>): Promise<void> {
   updateCached<CalendarEvent[]>("events", (prev) => prev.map((e) => (e.id === id ? { ...e, ...patch } : e)));
-  await source.patchEvent(id, patch);
+  await (await src()).patchEvent(id, patch);
   await revalidate("events");
 }
 
 export async function deleteEvent(id: ID): Promise<void> {
   updateCached<CalendarEvent[]>("events", (prev) => prev.filter((e) => e.id !== id));
-  await source.removeEvent(id);
+  await (await src()).removeEvent(id);
   await revalidate("events");
 }
 
@@ -251,37 +250,37 @@ export async function saveHealthEntry(entry: HealthEntry): Promise<void> {
   updateCached<HealthEntry[]>("health", (prev) =>
     [...prev.filter((h) => h.date !== entry.date), entry].sort((a, b) => (a.date < b.date ? -1 : 1)),
   );
-  await source.upsertHealth(entry);
+  await (await src()).upsertHealth(entry);
   await revalidate("health");
 }
 
 export async function deleteHealthEntry(date: DayStr): Promise<void> {
-  await source.removeHealth(date);
+  await (await src()).removeHealth(date);
   await revalidate("health");
 }
 
 // ---------- Verwaltung ----------
 
 export async function exportAllData(): Promise<Database> {
-  return source.exportAll();
+  return (await src()).exportAll();
 }
 
 export async function importAllData(db: Database): Promise<void> {
   if (!db || !Array.isArray(db.todos) || !Array.isArray(db.events) || !Array.isArray(db.health)) {
     throw new Error("Ungültige Datei");
   }
-  await source.replaceAll({ ...db, version: DB_VERSION, categories: db.categories ?? [] });
+  await (await src()).replaceAll({ ...db, version: DB_VERSION, categories: db.categories ?? [] });
   revalidateAll();
 }
 
 export async function resetToSampleData(): Promise<void> {
-  await source.replaceAll(createSampleDatabase(todayStr()));
+  await (await src()).replaceAll(createSampleDatabase(todayStr()));
   revalidateAll();
 }
 
 export async function clearAllData(): Promise<void> {
-  const cats = await source.listCategories();
-  await source.replaceAll({ version: DB_VERSION, categories: cats, todos: [], events: [], health: [] });
+  const cats = await (await src()).listCategories();
+  await (await src()).replaceAll({ version: DB_VERSION, categories: cats, todos: [], events: [], health: [] });
   revalidateAll();
 }
 

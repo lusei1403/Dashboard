@@ -54,3 +54,11 @@ export function revalidateAll() {
     if (cache.has(k) || listeners.get(k)?.size) void revalidate(k);
   });
 }
+
+/** Alles vergessen (z. B. beim Konto-Wechsel) – die Oberfläche zeigt kurz Platzhalter. */
+export function resetCache() {
+  const keys = [...cache.keys()];
+  cache.clear();
+  keys.forEach((k) => listeners.get(k)?.forEach((l) => l()));
+  revalidateAll();
+}

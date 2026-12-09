@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
-import { Download, Plus, RotateCcw, Trash2, Upload } from "lucide-react";
+import { CloudCheck, CloudOff, Download, LogOut, Plus, RefreshCw, RotateCcw, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { todayStr } from "@/lib/date";
+import { useAuth } from "@/components/auth/auth-gate";
+import { signOut, syncNow } from "@/lib/auth";
+import { syncStatusStore, type SyncStatus } from "@/lib/data/cloud-source";
 import {
   clearAllData,
   deleteCategory,
@@ -26,6 +29,8 @@ export function SettingsPage() {
   const { theme, setTheme } = useTheme();
   const categories = useCategories();
   const fileRef = useRef<HTMLInputElement>(null);
+  const auth = useAuth();
+  const cloud = auth.status === "ready";
 
   async function doExport() {
     const db = await exportAllData();
@@ -52,6 +57,8 @@ export function SettingsPage() {
     <div className="mx-auto max-w-3xl pb-8">
       <PageHeader title="Einstellungen" />
       <div className="space-y-4 px-4 md:px-8">
+        {cloud && <AccountCard email={auth.email} />}
+
         <Card>
           <CardHeader>
             <CardTitle>Darstellung</CardTitle>
@@ -91,8 +98,9 @@ export function SettingsPage() {
           <CardHeader className="flex-col items-start">
             <CardTitle>Daten</CardTitle>
             <CardDescription>
-              Im Moment werden alle Daten nur in diesem Browser auf diesem Gerät gespeichert. Mit einer Sicherung kannst du sie auf ein anderes
-              Gerät übertragen.
+              {cloud
+                ? "Deine Daten liegen in deinem Konto und sind auf allen Geräten gleich. Eine Sicherung als Datei schadet trotzdem nie."
+                : "Im Moment werden alle Daten nur in diesem Browser auf diesem Gerät gespeichert. Mit einer Sicherung kannst du sie auf ein anderes Gerät übertragen."}
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-2 sm:grid-cols-2">
@@ -176,5 +184,51 @@ function CategoryRow({ category }: { category: Category }) {
         <Trash2 />
       </Button>
     </div>
+  );
+}
+
+const SYNC_SERVER: SyncStatus = { pending: 0, syncing: false, online: true };
+
+function AccountCard({ email }: { email?: string }) {
+  const s = useSyncExternalStore(syncStatusStore.subscribe, syncStatusStore.get, () => SYNC_SERVER);
+  const last = s.lastSyncAt
+    ? new Intl.DateTimeFormat("de-AT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Vienna" }).format(s.lastSyncAt)
+    : null;
+  return (
+    <Card data-testid="account-card">
+      <CardHeader className="flex-col items-start">
+        <CardTitle>Konto</CardTitle>
+        <CardDescription>Angemeldet als {email ?? "–"}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <div className="flex items-center gap-2 text-sm">
+          {s.online ? <CloudCheck className="size-4 text-success" /> : <CloudOff className="size-4 text-muted-foreground" />}
+          <span>
+            {!s.online
+              ? "Offline – Änderungen werden später hochgeladen"
+              : s.pending
+                ? `${s.pending} Änderung(en) werden hochgeladen …`
+                : `Alles synchronisiert${last ? ` (zuletzt ${last} Uhr)` : ""}`}
+          </span>
+        </div>
+        {s.error && <p className="text-xs text-destructive">Letzter Fehler: {s.error}</p>}
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Button variant="outline" onClick={() => void syncNow().then(() => toast.success("Synchronisiert"))} disabled={s.syncing}>
+            <RefreshCw className={s.syncing ? "animate-spin" : undefined} /> Jetzt synchronisieren
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => {
+              const warn = s.pending
+                ? `Es gibt ${s.pending} Änderung(en), die noch nicht hochgeladen sind. Beim Abmelden gehen sie verloren. Trotzdem abmelden?`
+                : "Auf diesem Gerät abmelden?";
+              if (confirm(warn)) void signOut();
+            }}
+          >
+            <LogOut /> Abmelden
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
   );
 }

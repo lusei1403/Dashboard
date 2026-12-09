@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { SyncIndicator } from "./sync-indicator";
 import { ThemeToggle } from "./theme-toggle";
 
 export function PageHeader({
@@ -21,6 +22,7 @@ export function PageHeader({
         {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
       </div>
       <div className="flex shrink-0 items-center gap-1">
+        <SyncIndicator />
         {actions}
         <div className="flex items-center md:hidden">
           <ThemeToggle />

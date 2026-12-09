@@ -3,8 +3,9 @@
 Ein persönliches Dashboard für **To-dos, Wochenplanung, Tagesplan und Gesundheitswerte**.
 Es läuft im Browser auf Handy und PC und lässt sich wie eine App auf dem Homescreen installieren.
 
-> **Stand: Schritt 1.** Alle Daten werden **nur im Browser des jeweiligen Geräts** gespeichert.
-> Handy und PC haben also (noch) getrennte Daten. Das ändert sich in Schritt 2 (Datenbank + Login).
+> **Stand: Schritt 2.** Deine Daten liegen in einer **Supabase-Datenbank** (kostenlos). Nach dem Anmelden
+> siehst du auf Handy und PC **dieselben Daten**. Ohne Internet funktioniert die App weiter; Änderungen werden
+> hochgeladen, sobald wieder Verbindung besteht.
 
 ---
 
@@ -57,13 +58,28 @@ Es läuft im Browser auf Handy und PC und lässt sich wie eine App auf dem Homes
 Jede Änderung am Code, die auf GitHub (Zweig `main`) landet, veröffentlicht Vercel automatisch nach ein bis zwei Minuten.
 Die installierte App zeigt dann unten den Hinweis **„Neue Version verfügbar – Neu laden“**. Ein Tipp darauf genügt.
 
+## Anmelden und Synchronisieren
+
+- Beim ersten Öffnen fragt die App nach **E-Mail und Passwort**. Das ist der Benutzer, den du in Supabase angelegt hast.
+- Nach der **allerersten** Anmeldung fragt die App, womit du starten willst:
+  - **Daten von diesem Gerät übernehmen**: Wähle das auf dem Gerät, auf dem deine bisherigen Einträge sind.
+  - **Leer starten** oder **Mit Beispieldaten starten**.
+- Auf jedem weiteren Gerät meldest du dich einfach an. Die Daten sind dann schon da.
+- Die App gleicht automatisch ab: beim Öffnen, wenn das Internet zurückkommt, und jede Minute.
+  Unter **Einstellungen → Konto** siehst du den Stand und kannst **Jetzt synchronisieren** tippen.
+- **Ohne Internet** erscheint oben ein kleines Wolken-Symbol mit der Zahl der wartenden Änderungen.
+- **Abmelden** (Einstellungen → Konto) löscht die Kopie auf diesem Gerät. In der Datenbank bleibt alles erhalten.
+- **Passwort vergessen?** Supabase öffnen → *Authentication → Users* → beim Benutzer auf **⋯ → Reset password**
+  bzw. ein neues Passwort setzen.
+
 ## Datensicherung
 
-Weil die Daten im Moment nur im Browser liegen, gilt:
+- **Einstellungen → Sicherung herunterladen** speichert alles als Datei. Das ist ab und zu sinnvoll.
+- **Sicherung einspielen** ersetzt alle Daten im Konto durch die Datei.
 
-- **Einstellungen → Sicherung herunterladen** speichert alles als Datei.
-- **Sicherung einspielen** lädt eine solche Datei, z. B. auf einem anderen Gerät.
-- Wenn du in Safari „Verlauf und Websitedaten löschen“ wählst, sind die Daten weg. Mach vorher eine Sicherung.
+**Wichtig zu Supabase Free:** Ein kostenloses Projekt wird **pausiert, wenn es 7 Tage lang nicht benutzt** wurde.
+Solange du die App regelmäßig öffnest, passiert das nicht. Falls doch: Supabase öffnen, das Projekt anklicken
+und auf **„Restore project“** tippen. Das ist kostenlos, und die Daten bleiben erhalten.
 
 ---
 
@@ -73,8 +89,9 @@ Keine. Die App verwendet nur:
 
 - **GitHub Free** (privates Repository)
 - **Vercel Hobby** (kostenloses Hosting mit `.vercel.app`-Adresse)
+- **Supabase Free** (Datenbank + Login; 500 MB Datenbank. Die App braucht davon nur einen winzigen Bruchteil)
 
-Es gibt keine Datenbank, keine bezahlten Dienste und keine Kreditkarte.
+Es gibt keine bezahlten Dienste und keine Kreditkarte.
 
 ---
 
@@ -86,9 +103,17 @@ Es gibt keine Datenbank, keine bezahlten Dienste und keine Kreditkarte.
   - `api.ts`: die einzigen Funktionen, die die Oberfläche benutzt (`createTodo`, `moveTodo`, `scheduleTodo`, `saveHealthEntry` …)
   - `hooks.ts`: React-Hooks zum Lesen (`useTodos`, `useEvents`, `useHealth` …)
   - `source.ts`: Schnittstelle zur Datenquelle
-  - `local-source.ts`: heutige Umsetzung mit localStorage. Für Supabase wird nur eine zweite Umsetzung von `DataSource` ergänzt und in `api.ts` eingesteckt.
+  - `local-source.ts`: Umsetzung mit localStorage (lokaler Modus, wenn Supabase nicht konfiguriert ist)
+  - `cloud-source.ts`: Umsetzung mit Supabase. Ein Abbild aller Daten liegt im Browser (sofortiger Start, offline nutzbar);
+    Änderungen gehen in eine Warteschlange (*Outbox*) und werden der Reihe nach hochgeladen.
+  - `active-source.ts`: welche Quelle gerade aktiv ist; `mappers.ts`: Umrechnung App ↔ Tabellen
   - `rules.ts`: Regeln, welche Kanban-Spalte zu welchem Datum passt
   - `seed.ts`: Beispieldaten (immer relativ zum heutigen Tag)
+- **Supabase:**
+  - Tabellen, Zeilenschutz (RLS) und Rechte: `supabase/schema.sql` (einmal im SQL-Editor ausführen)
+  - Umgebungsvariablen (in Vercel und für lokal in `.env.local`):
+    `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Ohne sie läuft die App im lokalen Modus.
+  - Anmeldung: `src/lib/auth.ts`, Oberfläche in `src/components/auth/`
 - **PWA:**
   - `src/app/manifest.ts`
   - Service Worker unter `src/app/sw.js/route.ts`, mit einer Versionsnummer pro Deployment (Commit-SHA)
@@ -99,4 +124,15 @@ npm install
 npm run dev     # http://localhost:3000
 npm run build   # Produktions-Build
 npm run lint
+```
+
+**Tests** (brauchen Playwright mit Chromium):
+
+```bash
+# lokaler Modus
+npm run build && PORT=3100 npm start &   node tests/e2e.cjs
+# Cloud-Modus gegen einen nachgebauten Supabase-Server
+node tests/mock-supabase.cjs &
+NEXT_PUBLIC_SUPABASE_URL=http://localhost:54321 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=test npm run build
+PORT=3100 npm start &   node tests/cloud-e2e.cjs
 ```
