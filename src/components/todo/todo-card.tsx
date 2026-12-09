@@ -1,0 +1,132 @@
+"use client";
+
+import { AlarmClock, CalendarDays, Clock, Flag, StickyNote } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { fmtDuration, relativeDayLabel } from "@/lib/date";
+import type { Category, Todo } from "@/lib/data";
+import { cn } from "@/lib/utils";
+
+export function PriorityFlag({ priority, className }: { priority: Todo["priority"]; className?: string }) {
+  if (priority === 2) return null;
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-0.5",
+        priority === 1 ? "text-destructive" : "text-muted-foreground",
+        className,
+      )}
+      title={priority === 1 ? "Hohe Priorität" : "Niedrige Priorität"}
+    >
+      <Flag className="size-3" fill={priority === 1 ? "currentColor" : "none"} />
+      {priority === 1 ? "Hoch" : "Niedrig"}
+    </span>
+  );
+}
+
+export function TodoMeta({
+  todo,
+  today,
+  showPlanned = true,
+}: {
+  todo: Todo;
+  today: string;
+  showPlanned?: boolean;
+}) {
+  const overdue = todo.dueDate && todo.dueDate < today && todo.status !== "done";
+  return (
+    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
+      <PriorityFlag priority={todo.priority} />
+      <span className="inline-flex items-center gap-1">
+        <Clock className="size-3" />
+        {fmtDuration(todo.durationMin)}
+      </span>
+      {todo.dueDate && (
+        <span className={cn("inline-flex items-center gap-1", overdue && "font-medium text-destructive")}>
+          <AlarmClock className="size-3" />
+          fällig {relativeDayLabel(todo.dueDate, today)}
+        </span>
+      )}
+      {showPlanned && todo.plannedDate && todo.status !== "today" && todo.status !== "done" && (
+        <span className="inline-flex items-center gap-1">
+          <CalendarDays className="size-3" />
+          {relativeDayLabel(todo.plannedDate, today)}
+          {todo.scheduledTime && `, ${todo.scheduledTime}`}
+        </span>
+      )}
+      {todo.status === "today" && todo.scheduledTime && (
+        <span className="inline-flex items-center gap-1">
+          <CalendarDays className="size-3" />
+          {todo.scheduledTime}
+        </span>
+      )}
+      {todo.note && <StickyNote className="size-3" aria-label="Hat Notiz" />}
+    </div>
+  );
+}
+
+export function TodoCard({
+  todo,
+  category,
+  today,
+  onToggle,
+  onOpen,
+  dragging,
+  overlay,
+  className,
+  compact,
+}: {
+  todo: Todo;
+  category?: Category;
+  today: string;
+  onToggle?: (done: boolean) => void;
+  onOpen?: () => void;
+  dragging?: boolean;
+  overlay?: boolean;
+  className?: string;
+  compact?: boolean;
+}) {
+  const done = todo.status === "done";
+  return (
+    <div
+      className={cn(
+        "group relative flex items-start overflow-hidden rounded-xl border bg-card py-3 text-left shadow-xs transition-shadow select-none [-webkit-touch-callout:none]",
+        compact ? "gap-2 pr-2 pl-3" : "gap-3 pr-3 pl-4",
+        dragging && "opacity-40",
+        overlay && "rotate-1 cursor-grabbing shadow-xl ring-2 ring-primary/40",
+        className,
+      )}
+    >
+      <span
+        aria-hidden
+        className="absolute inset-y-0 left-0 w-1"
+        style={{ backgroundColor: category?.color ?? "transparent" }}
+      />
+      {onToggle && (
+        <Checkbox
+          checked={done}
+          onCheckedChange={(v) => onToggle(v === true)}
+          onPointerDown={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
+          aria-label={done ? "Als offen markieren" : "Als erledigt markieren"}
+          className="mt-0.5"
+        />
+      )}
+      <button
+        type="button"
+        onClick={onOpen}
+        className="min-w-0 flex-1 cursor-pointer text-left outline-none"
+        tabIndex={onOpen ? 0 : -1}
+      >
+        <div className={cn("text-sm leading-snug font-medium [overflow-wrap:anywhere] hyphens-auto", done && "text-muted-foreground line-through")} lang="de">
+          {todo.title}
+        </div>
+        {!compact && (
+          <div className="mt-1.5">
+            <TodoMeta todo={todo} today={today} />
+          </div>
+        )}
+      </button>
+    </div>
+  );
+}

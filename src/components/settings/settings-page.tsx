@@ -1,0 +1,180 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { useTheme } from "next-themes";
+import { Download, Plus, RotateCcw, Trash2, Upload } from "lucide-react";
+import { toast } from "sonner";
+import { PageHeader } from "@/components/layout/page-header";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Segmented } from "@/components/ui/segmented";
+import { todayStr } from "@/lib/date";
+import {
+  clearAllData,
+  deleteCategory,
+  exportAllData,
+  importAllData,
+  resetToSampleData,
+  saveCategory,
+  useCategories,
+  type Category,
+  type Database,
+} from "@/lib/data";
+
+export function SettingsPage() {
+  const { theme, setTheme } = useTheme();
+  const categories = useCategories();
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  async function doExport() {
+    const db = await exportAllData();
+    const blob = new Blob([JSON.stringify(db, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `dashboard-backup-${todayStr()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function doImport(file: File) {
+    try {
+      const db = JSON.parse(await file.text()) as Database;
+      await importAllData(db);
+      toast.success("Daten importiert");
+    } catch {
+      toast.error("Die Datei konnte nicht gelesen werden");
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl pb-8">
+      <PageHeader title="Einstellungen" />
+      <div className="space-y-4 px-4 md:px-8">
+        <Card>
+          <CardHeader>
+            <CardTitle>Darstellung</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Segmented
+              value={theme ?? "system"}
+              onChange={setTheme}
+              className="w-full sm:w-auto"
+              options={[
+                { value: "light", label: "Hell" },
+                { value: "dark", label: "Dunkel" },
+                { value: "system", label: "Automatisch" },
+              ]}
+            />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex-col items-start">
+            <CardTitle>Kategorien</CardTitle>
+            <CardDescription>Name und Farbe ändern sich sofort überall.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {categories?.map((c) => <CategoryRow key={c.id} category={c} />)}
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={() => void saveCategory({ name: "Neue Kategorie", color: "#64748b" })}
+            >
+              <Plus /> Kategorie hinzufügen
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex-col items-start">
+            <CardTitle>Daten</CardTitle>
+            <CardDescription>
+              Im Moment werden alle Daten nur in diesem Browser auf diesem Gerät gespeichert. Mit einer Sicherung kannst du sie auf ein anderes
+              Gerät übertragen.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-2 sm:grid-cols-2">
+            <Button variant="outline" onClick={() => void doExport()}>
+              <Download /> Sicherung herunterladen
+            </Button>
+            <Button variant="outline" onClick={() => fileRef.current?.click()}>
+              <Upload /> Sicherung einspielen
+            </Button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void doImport(f);
+                e.target.value = "";
+              }}
+            />
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (confirm("Alle aktuellen Daten durch die Beispieldaten ersetzen?")) {
+                  void resetToSampleData().then(() => toast.success("Beispieldaten geladen"));
+                }
+              }}
+            >
+              <RotateCcw /> Beispieldaten laden
+            </Button>
+            <Button
+              variant="outline"
+              className="text-destructive"
+              onClick={() => {
+                if (confirm("Wirklich alle To-dos, Termine und Gesundheitswerte löschen? Die Kategorien bleiben.")) {
+                  void clearAllData().then(() => toast.success("Alles gelöscht – leerer Start"));
+                }
+              }}
+            >
+              <Trash2 /> Alles leeren
+            </Button>
+          </CardContent>
+        </Card>
+
+        <p className="text-center text-xs text-muted-foreground">Version {process.env.NEXT_PUBLIC_APP_VERSION}</p>
+      </div>
+    </div>
+  );
+}
+
+function CategoryRow({ category }: { category: Category }) {
+  const [name, setName] = useState(category.name);
+  return (
+    <div className="flex items-center gap-2">
+      <label className="relative size-11 shrink-0 cursor-pointer overflow-hidden rounded-lg border">
+        <span className="absolute inset-1.5 rounded-md" style={{ backgroundColor: category.color }} />
+        <input
+          type="color"
+          value={category.color}
+          onChange={(e) => void saveCategory({ ...category, color: e.target.value })}
+          className="absolute inset-0 cursor-pointer opacity-0"
+          aria-label={`Farbe von ${category.name}`}
+        />
+      </label>
+      <Input
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        onBlur={() => name.trim() && name !== category.name && void saveCategory({ ...category, name: name.trim() })}
+        aria-label="Name der Kategorie"
+      />
+      <Button
+        variant="ghost"
+        size="icon"
+        className="shrink-0 text-muted-foreground"
+        aria-label={`${category.name} löschen`}
+        onClick={() => {
+          if (confirm(`Kategorie „${category.name}“ löschen? To-dos behalten ihren Inhalt, nur ohne Kategorie.`))
+            void deleteCategory(category.id);
+        }}
+      >
+        <Trash2 />
+      </Button>
+    </div>
+  );
+}
