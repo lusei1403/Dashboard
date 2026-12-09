@@ -158,7 +158,11 @@ export function localDeviceData(): Database | null {
 export async function finishSetup(choice: "device" | "sample" | "empty") {
   if (choice === "device") {
     const db = localDeviceData();
-    if (db) await importAllData(db);
+    if (db) {
+      await importAllData(db);
+      // Die Daten liegen jetzt im Konto → alte, ungeschützte Kopie vom Gerät entfernen
+      localStorage.removeItem(LOCAL_DB_KEY);
+    }
   } else if (choice === "sample") {
     await resetToSampleData();
   } else {

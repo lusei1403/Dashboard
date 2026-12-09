@@ -26,7 +26,7 @@ async function login(page, pw = 'geheim123') {
   const pc = await browser.newContext({ viewport: { width: 1280, height: 850 } });
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const p1 = await pc.newPage(); const p2 = await phone.newPage();
-  for (const [n, p] of [['pc', p1], ['phone', p2]]) { p.on('pageerror', (e) => errors.push(e.message)); if (process.env.DEBUG) p.on('console', (m) => console.log('    [' + n + '] ' + m.text())); p.on('requestfailed', (r) => process.env.DEBUG && console.log('    [' + n + '] FAIL ' + r.method() + ' ' + r.url().slice(0, 90))); p.on('dialog', (d) => { console.log('    [' + n + '] dialog: ' + d.message()); d.accept(); }); }
+  for (const [n, p] of [['pc', p1], ['phone', p2]]) { p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => /Content.Security.Policy|Refused to/i.test(m.text()) && errors.push('CSP: ' + m.text())); if (process.env.DEBUG) p.on('console', (m) => console.log('    [' + n + '] ' + m.text())); p.on('requestfailed', (r) => process.env.DEBUG && console.log('    [' + n + '] FAIL ' + r.method() + ' ' + r.url().slice(0, 90))); p.on('dialog', (d) => { console.log('    [' + n + '] dialog: ' + d.message()); d.accept(); }); }
 
   console.log('Login');
   await login(p1, 'falsch');
@@ -97,6 +97,7 @@ async function login(page, pw = 'geheim123') {
   ok(await until(async () => (await state()).db.todos.length === 3 && (await state()).db.todos.every((t) => t.title.startsWith('Geräte-Aufgabe'))), 'genau die 3 Geräte-To-dos in der Cloud');
   ok(await until(async () => (await state()).db.health_entries.length === deviceDb.health.length && (await state()).db.events.length === deviceDb.events.length), `Gesundheit (${deviceDb.health.length}) und Termine (${deviceDb.events.length}) übernommen`);
   ok(await visible(p3.getByText('Geräte-Aufgabe 1').first(), 5000), 'in der App sichtbar');
+  ok(await p3.evaluate(() => localStorage.getItem('dashboard.db.v1') === null), 'alte lokale Kopie vom Gerät entfernt');
 
   const rls = (await state()).db.todos.every((t) => t.user_id === '11111111-1111-1111-1111-111111111111');
   ok(rls, 'alle Zeilen gehören dem Nutzer');
