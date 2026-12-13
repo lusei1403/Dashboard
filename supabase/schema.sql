@@ -1,7 +1,9 @@
 -- =====================================================================
 -- Mein Dashboard – Datenbank (Supabase)
 -- Einmal im Supabase "SQL Editor" einfügen und auf "Run" klicken.
--- Kann gefahrlos mehrmals ausgeführt werden.
+-- Kann gefahrlos mehrmals ausgeführt werden. Falls Supabase vor
+-- "destructive operations" warnt: "Run and enable RLS" wählen (unbedenklich,
+-- es wird nur "falls vorhanden" Altes ersetzt, keine Daten gelöscht).
 -- Jede Zeile gehört genau einem Konto (user_id); andere Konten sehen nichts.
 -- =====================================================================
 
@@ -59,6 +61,12 @@ create table if not exists public.health_entries (
   updated_at   timestamptz not null default now(),
   primary key (user_id, date)
 );
+
+-- Zeilenschutz (Row Level Security) für alle Tabellen einschalten
+alter table public.categories     enable row level security;
+alter table public.todos          enable row level security;
+alter table public.events         enable row level security;
+alter table public.health_entries enable row level security;
 
 -- updated_at automatisch setzen
 create or replace function public.set_updated_at() returns trigger
