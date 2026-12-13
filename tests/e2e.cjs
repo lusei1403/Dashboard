@@ -151,8 +151,8 @@ async function touchDrag(page, from, to, opts = {}) {
   console.log('Start');
   await p.goto(BASE + '/'); await p.waitForSelector('[data-testid=top-todos]');
   ok(await p.locator('[data-testid=top-todos] button[role=checkbox]').count() === 3, 'Top 3 To-dos');
-  ok(await p.locator('[data-testid=health-cards] .recharts-surface').count() === 6, '6 Gesundheitskarten mit Mini-Charts');
-  ok(await p.getByText('Heutige Werte noch nicht eingetragen').count() === 0, 'Hinweis verschwindet nach Eintrag');
+  const strip = await p.getByTestId('health-strip').innerText();
+  ok(strip.includes('Verlauf') && strip.includes('7:45 h'), 'Gesundheitszeile zeigt heutigen Eintrag (Schlaf 7:45 h)');
 
   console.log('Abend-Review');
   await p.goto(BASE + '/review'); await p.waitForSelector('[data-testid=review-item]');

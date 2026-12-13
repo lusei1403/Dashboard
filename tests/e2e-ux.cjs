@@ -23,8 +23,9 @@ async function swipe(page, el, dx, dy = 0) {
   const browser = await chromium.launch();
   const errors = [];
   const watch = (p) => { p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => m.type() === 'error' && errors.push(m.text())); };
-  const phoneCtx = () => browser.newContext({ ...devices['iPhone 14'], timezoneId: 'Europe/Vienna', locale: 'de-AT' });
-  const deskCtx = () => browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Europe/Vienna', locale: 'de-AT' });
+  const withTimeout = async (c) => { c.setDefaultTimeout(8000); return c; };
+  const phoneCtx = () => browser.newContext({ ...devices['iPhone 14'], timezoneId: 'Europe/Vienna', locale: 'de-AT' }).then(withTimeout);
+  const deskCtx = () => browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Europe/Vienna', locale: 'de-AT' }).then(withTimeout);
 
   if (run('nav')) {
     console.log('Navigation');
@@ -58,6 +59,35 @@ async function swipe(page, el, dx, dy = 0) {
     const sl = (await side.getByRole('link').allInnerTexts()).map((s) => s.trim());
     ok(sl.slice(0, 4).join('|') === 'Heute|To-dos|Planen|Gesundheit', 'PC-Seitenleiste: ' + sl.join(' · '));
     await d.close();
+  }
+
+  if (run('heute')) {
+    console.log('Heute');
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna' }).format(new Date());
+    const at = (hm) => new Date(`${day}T${hm}:00+01:00`);
+    const c = await phoneCtx(); await c.clock.setFixedTime(at('08:30'));
+    const m = await c.newPage(); watch(m);
+    await m.goto(BASE + '/');
+    ok(await visible(m.getByRole('heading', { name: 'Guten Morgen' })), 'Gruß „Guten Morgen“ um 8:30');
+    const ring = m.getByTestId('progress-ring');
+    ok(/\d+ von \d+/.test(await ring.innerText().catch(() => '')), 'Fortschrittsring: ' + (await ring.innerText().catch(() => '–')).replace(/\n/g, ' '));
+    const ne = m.getByTestId('next-event');
+    const neText = await ne.innerText().catch(() => '');
+    ok(neText.includes('Team-Daily') && neText.includes('in 30 min'), 'Nächster Termin mit Countdown: ' + neText.replace(/\n/g, ' '));
+    ok(await visible(m.getByTestId('top-todos')), 'Top 3 sichtbar');
+    const strip = m.getByTestId('health-strip');
+    ok(await visible(strip) && (await strip.getByTestId('health-metric').count()) === 4, 'Gesundheit als eine Zeile mit 4 Werten');
+    ok((await m.getByTestId('health-cards').count()) === 0, 'keine 6 großen Gesundheitskacheln mehr');
+    ok((await m.getByTestId('evening-card').count()) === 0, 'morgens keine Abendkarte');
+    await c.close();
+    const c2 = await phoneCtx(); await c2.clock.setFixedTime(at('18:15'));
+    const m2 = await c2.newPage(); watch(m2);
+    await m2.goto(BASE + '/');
+    ok(await visible(m2.getByRole('heading', { name: 'Guten Abend' })), 'Gruß „Guten Abend“ um 18:15');
+    const ec = m2.getByTestId('evening-card');
+    ok(await visible(ec), 'Abendkarte „Tag abschließen“ ab 17 Uhr');
+    ok(await ec.click().then(() => m2.waitForURL('**/review')).then(() => true, () => false), 'Abendkarte führt zum Abend-Review');
+    await c2.close();
   }
 
   console.log(errors.length ? 'Konsolenfehler:\n' + errors.join('\n') : 'Keine Konsolenfehler');
