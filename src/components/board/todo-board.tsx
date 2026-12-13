@@ -28,7 +28,6 @@ import { fmtDuration } from "@/lib/date";
 import {
   byOrder,
   moveTodo,
-  setTodoDone,
   STATUS_LABEL,
   TODO_STATUSES,
   useCategoryList,
@@ -38,6 +37,9 @@ import {
   type TodoStatus,
 } from "@/lib/data";
 import { cn } from "@/lib/utils";
+import { completeWithUndo, postponeWithUndo, toggleDone } from "@/components/todo/complete";
+import { Swipeable } from "@/components/todo/swipeable";
+import { EMPTY_FILTER, isFiltering, matchesFilter, TodoFilters, type TodoFilter } from "@/components/todo/todo-filters";
 
 type Columns = Record<TodoStatus, string[]>;
 
@@ -66,6 +68,7 @@ export function TodoBoard() {
   const [editing, setEditing] = useState<Todo | null>(null);
   const [creating, setCreating] = useState(false);
   const [visibleCol, setVisibleCol] = useState<TodoStatus>("backlog");
+  const [filter, setFilter] = useState<TodoFilter>(EMPTY_FILTER);
   const scroller = useRef<HTMLDivElement>(null);
 
   const byId = useMemo(() => new Map((todos ?? []).map((t) => [t.id, t])), [todos]);
@@ -73,9 +76,12 @@ export function TodoBoard() {
 
   const base: Columns = useMemo(() => {
     const cols: Columns = { backlog: [], week: [], today: [], done: [] };
-    [...(todos ?? [])].sort(byOrder).forEach((t) => cols[t.status].push(t.id));
+    [...(todos ?? [])]
+      .filter((t) => matchesFilter(t, filter))
+      .sort(byOrder)
+      .forEach((t) => cols[t.status].push(t.id));
     return cols;
-  }, [todos]);
+  }, [todos, filter]);
   const columns = drag ?? base;
 
   function containerOf(id: UniqueIdentifier, cols: Columns): TodoStatus | undefined {
@@ -160,8 +166,17 @@ export function TodoBoard() {
           </Button>
         }
       />
-      <div className="px-4 md:px-8">
-        <QuickAdd defaultStatus="backlog" placeholder="Schnell hinzufügen …" />
+      <div className="flex flex-col gap-3 px-4 md:px-8">
+        <QuickAdd defaultStatus="backlog" placeholder="Neues To-do … (Enter)" />
+        <TodoFilters value={filter} onChange={setFilter} categories={categories} />
+        {isFiltering(filter) && (
+          <p className="text-xs text-muted-foreground">
+            Gefiltert: {Object.values(columns).reduce((n, c) => n + c.length, 0)} von {(todos ?? []).length} To-dos.{" "}
+            <button type="button" className="font-medium text-primary" onClick={() => setFilter(EMPTY_FILTER)}>
+              Filter löschen
+            </button>
+          </p>
+        )}
       </div>
 
       <DndContext
@@ -226,14 +241,6 @@ export function TodoBoard() {
         </DragOverlay>
       </DndContext>
 
-      <Button
-        size="icon"
-        className="fixed right-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 size-14 rounded-full shadow-lg md:hidden"
-        onClick={() => setCreating(true)}
-        aria-label="Neues To-do"
-      >
-        <Plus className="size-6" />
-      </Button>
 
       {editing && (
         <TodoDialog key={editing.id} open onOpenChange={(o) => !o && setEditing(null)} todo={editing} />
@@ -376,14 +383,20 @@ function SortableTodo({
       {...listeners}
       className="touch-manipulation outline-none"
     >
-      <TodoCard
-        todo={todo}
-        category={category}
-        today={today}
-        dragging={isActive}
-        onToggle={(done) => void setTodoDone(todo.id, done)}
-        onOpen={onOpen}
-      />
+      <Swipeable
+        disabled={todo.status === "done"}
+        onRight={(o) => completeWithUndo(todo, o)}
+        onLeft={() => postponeWithUndo(todo)}
+      >
+        <TodoCard
+          todo={todo}
+          category={category}
+          today={today}
+          dragging={isActive}
+          onToggle={(done, o) => toggleDone(todo.id, done, o)}
+          onOpen={onOpen}
+        />
+      </Swipeable>
     </div>
   );
 }

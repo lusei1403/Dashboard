@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import { AlarmClock, CalendarDays, Clock, Flag, StickyNote } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { fmtDuration, relativeDayLabel } from "@/lib/date";
@@ -78,7 +79,7 @@ export function TodoCard({
   todo: Todo;
   category?: Category;
   today: string;
-  onToggle?: (done: boolean) => void;
+  onToggle?: (done: boolean, origin?: { x: number; y: number }) => void;
   onOpen?: () => void;
   dragging?: boolean;
   overlay?: boolean;
@@ -86,6 +87,11 @@ export function TodoCard({
   compact?: boolean;
 }) {
   const done = todo.status === "done";
+  const boxRef = useRef<HTMLButtonElement>(null);
+  const origin = () => {
+    const r = boxRef.current?.getBoundingClientRect();
+    return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : undefined;
+  };
   return (
     <div
       className={cn(
@@ -103,8 +109,9 @@ export function TodoCard({
       />
       {onToggle && (
         <Checkbox
+          ref={boxRef}
           checked={done}
-          onCheckedChange={(v) => onToggle(v === true)}
+          onCheckedChange={(v) => onToggle(v === true, origin())}
           onPointerDown={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
           onTouchStart={(e) => e.stopPropagation()}

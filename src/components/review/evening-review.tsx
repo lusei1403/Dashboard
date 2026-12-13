@@ -11,7 +11,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { TodoCard } from "@/components/todo/todo-card";
 import { useToday } from "@/hooks/use-today";
 import { fmtDay, fmtDuration } from "@/lib/date";
-import { byImportance, moveTodosToTomorrow, restoreTodos, setTodoDone, useCategoryMap, useTodos, type Todo } from "@/lib/data";
+import { byImportance, moveTodosToTomorrow, restoreTodos, useCategoryMap, useTodos, type Todo } from "@/lib/data";
+import { toggleDone } from "@/components/todo/complete";
 
 export function EveningReview() {
   const today = useToday();
@@ -88,7 +89,7 @@ export function EveningReview() {
                       todo={t}
                       category={catById.get(t.categoryId ?? "")}
                       today={today}
-                      onToggle={(d) => void setTodoDone(t.id, d)}
+                      onToggle={(d, o) => toggleDone(t.id, d, o)}
                       className="flex-1"
                     />
                     <Button

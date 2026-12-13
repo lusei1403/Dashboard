@@ -46,7 +46,7 @@ async function login(page, pw = 'geheim123') {
   ok(await until(async () => (await p2.locator('[data-testid=todo-card]').count()) > 0), 'To-dos auf dem Handy sichtbar: ' + (await p2.locator('[data-testid=todo-card]').count()));
 
   console.log('Sync PC → Handy');
-  const input = p1.getByPlaceholder(/Schnell hinzufügen/).first();
+  const input = p1.getByPlaceholder(/Neues To-do/).first();
   await input.fill('Cloud-Testaufgabe'); await input.press('Enter');
   ok(await until(async () => (await state()).db.todos.some((t) => t.title === 'Cloud-Testaufgabe')), 'neues To-do in der Cloud');
   await p2.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -56,7 +56,7 @@ async function login(page, pw = 'geheim123') {
   await phone.setOffline(true);
   await p2.evaluate(() => window.dispatchEvent(new Event('offline')));
   const before = (await state()).db.todos.length;
-  const i2 = p2.getByPlaceholder(/Schnell hinzufügen/).first();
+  const i2 = p2.getByPlaceholder(/Neues To-do/).first();
   await i2.fill('Offline erstellt'); await i2.press('Enter');
   ok(await visible(p2.locator('[data-testid=sync-indicator][title="Offline – 1 Änderung warten"]').first(), 4000), 'Hinweis „Offline – 1 Änderung warten“');
   await p2.reload().catch(() => {});

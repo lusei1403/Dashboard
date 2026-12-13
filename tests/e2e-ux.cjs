@@ -90,6 +90,52 @@ async function swipe(page, el, dx, dy = 0) {
     await c2.close();
   }
 
+  if (run('todos')) {
+    console.log('To-dos: Suche, Filter, Wischen');
+    const c = await phoneCtx(); const m = await c.newPage(); watch(m);
+    await m.goto(BASE + '/todos'); await m.waitForSelector('[data-testid=todo-card]');
+    ok((await m.getByRole('button', { name: 'Neues To-do' }).count()) === 0, 'kein zweiter Plus-Knopf mehr');
+    ok((await m.getByText('Später').count()) > 0 && (await m.getByText('Backlog').count()) === 0, '„Später“ statt „Backlog“');
+    const all = await m.getByTestId('todo-card').count();
+    await m.getByPlaceholder('Suchen …').fill('keller');
+    await m.waitForTimeout(200);
+    ok((await m.getByTestId('todo-card').count()) === 1, 'Suche „keller“ → 1 Treffer (Groß/klein egal)');
+    await m.getByPlaceholder('Suchen …').fill('');
+    await m.getByRole('button', { name: 'Arbeit', exact: true }).click();
+    await m.waitForTimeout(200);
+    const work = await m.getByTestId('todo-card').count();
+    ok(work > 0 && work < all, `Filter „Arbeit“: ${work} von ${all}`);
+    await m.getByRole('button', { name: 'Arbeit', exact: true }).click();
+    await m.waitForTimeout(200);
+    ok((await m.getByTestId('todo-card').count()) === all, 'Filter wieder aus → alle');
+
+    const col = (s) => m.locator(`[data-testid=column-${s}] [data-testid=todo-card]`);
+    const doneBefore = await col('done').count();
+    const first = col('backlog').first();
+    const title1 = (await first.innerText()).split('\n')[0];
+    await swipe(m, first, 160);
+    ok(await visible(m.locator('[data-testid=confetti]'), 1500), 'Konfetti beim Erledigen');
+    ok((await col('done').count()) === doneBefore + 1 && (await m.locator('[data-testid=column-done]').getByText(title1).count()) === 1, `nach rechts gewischt → „${title1}“ erledigt`);
+    await m.getByRole('button', { name: 'Rückgängig' }).click();
+    await m.waitForTimeout(400);
+    ok((await m.locator('[data-testid=column-backlog]').getByText(title1).count()) === 1, 'Rückgängig → wieder offen');
+
+    const second = col('backlog').nth(1);
+    const title2 = (await second.innerText()).split('\n')[0];
+    await swipe(m, second, -160);
+    const tomorrow = await m.evaluate(() => { const d = new Date(Date.now() + 864e5); return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna' }).format(d); });
+    const planned = await m.evaluate((t) => JSON.parse(localStorage.getItem('dashboard.db.v1')).todos.find((x) => x.title === t).plannedDate, title2);
+    ok(planned === tomorrow, `nach links gewischt → „${title2}“ auf morgen (${planned})`);
+    ok(await visible(m.getByText(/auf morgen/i).first(), 2000), 'Hinweis „auf morgen“');
+
+    const snap = await m.evaluate(() => JSON.parse(localStorage.getItem('dashboard.db.v1')).todos.map((t) => t.status + t.plannedDate).join());
+    await swipe(m, col('backlog').first(), 6, -220);
+    await m.waitForTimeout(300);
+    const snap2 = await m.evaluate(() => JSON.parse(localStorage.getItem('dashboard.db.v1')).todos.map((t) => t.status + t.plannedDate).join());
+    ok(snap === snap2, 'senkrecht scrollen über Karten verändert nichts');
+    await c.close();
+  }
+
   console.log(errors.length ? 'Konsolenfehler:\n' + errors.join('\n') : 'Keine Konsolenfehler');
   if (errors.length) failed++;
   console.log(failed ? `\n${failed} TEST(S) FEHLGESCHLAGEN` : '\nALLE TESTS BESTANDEN');

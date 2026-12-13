@@ -25,7 +25,6 @@ import { addDaysStr, fmtDay, fmtDuration, weekDays } from "@/lib/date";
 import {
   byImportance,
   planTodo,
-  setTodoDone,
   useCategoryList,
   useEvents,
   useTodos,
@@ -34,6 +33,7 @@ import {
   type Todo,
 } from "@/lib/data";
 import { cn } from "@/lib/utils";
+import { toggleDone } from "@/components/todo/complete";
 
 /** Tages-Tabs (Handy) haben Vorrang, dann was unter dem Finger liegt. */
 const collision: CollisionDetection = (args) => {
@@ -435,7 +435,7 @@ function DraggableTodo({
         dragging={isActive}
         compact={!showMeta}
         className="py-2"
-        onToggle={(d) => void setTodoDone(todo.id, d)}
+        onToggle={(d, o) => toggleDone(todo.id, d, o)}
         onOpen={onOpen}
       />
     </div>

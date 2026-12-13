@@ -10,13 +10,15 @@ import { TodoCard } from "@/components/todo/todo-card";
 import { useNowMinutes } from "@/hooks/use-now";
 import { useToday } from "@/hooks/use-today";
 import { fmtDay } from "@/lib/date";
-import { byImportance, setTodoDone, useCategoryMap, useEvents, useHealth, useTodos } from "@/lib/data";
+import { byImportance, useCategoryMap, useEvents, useHealth, useTodos } from "@/lib/data";
 import { streakDays } from "@/lib/stats";
 import { todayProgress } from "@/lib/today";
 import { EveningCard } from "./evening-card";
 import { HealthStrip } from "./health-strip";
 import { NextEvent } from "./next-event";
 import { ProgressRing } from "./progress-ring";
+import { completeWithUndo, postponeWithUndo, toggleDone } from "@/components/todo/complete";
+import { Swipeable } from "@/components/todo/swipeable";
 
 function greeting(min: number) {
   if (min < 11 * 60) return "Guten Morgen";
@@ -65,13 +67,14 @@ export function Dashboard() {
               <p className="py-4 text-center text-sm text-muted-foreground">Für heute ist alles erledigt. 🎉</p>
             ) : (
               top3.map((t) => (
-                <TodoCard
-                  key={t.id}
-                  todo={t}
-                  category={catById.get(t.categoryId ?? "")}
-                  today={today}
-                  onToggle={(d) => void setTodoDone(t.id, d)}
-                />
+                <Swipeable key={t.id} onRight={(o) => completeWithUndo(t, o)} onLeft={() => postponeWithUndo(t)}>
+                  <TodoCard
+                    todo={t}
+                    category={catById.get(t.categoryId ?? "")}
+                    today={today}
+                    onToggle={(d, o) => toggleDone(t.id, d, o)}
+                  />
+                </Swipeable>
               ))
             )}
             <QuickAdd defaultStatus="today" placeholder="Für heute hinzufügen …" className="pt-2" />
