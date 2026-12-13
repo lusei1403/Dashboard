@@ -38,3 +38,13 @@ describe("todayProgress", () => {
   });
   it("nichts geplant → 0 von 0", () => expect(todayProgress([], today)).toEqual({ done: 0, total: 0 }));
 });
+
+describe("nächster Termin mit Kalender-Abo", () => {
+  it("ganztägige Termine zählen nicht als „läuft gerade“", () => {
+    const evs = [
+      { id: "a", title: "Feiertag", date: "2027-01-06", start: "00:00", end: "23:59", allDay: true as const, external: true as const },
+      { id: "b", title: "Kino", date: "2027-01-06", start: "20:00", end: "22:00" },
+    ];
+    expect(nextEventInfo(evs, "2027-01-06", 600)?.event.title).toBe("Kino");
+  });
+});

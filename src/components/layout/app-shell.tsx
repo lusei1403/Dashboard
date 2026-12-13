@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect } from "react";
+import { startCalendarAutoRefresh } from "@/lib/calendar";
 import { FocusPill } from "@/components/focus/focus-pill";
 import { CommandPalette, SearchButton } from "@/components/search/command-palette";
 import { cn } from "@/lib/utils";
@@ -27,6 +29,7 @@ function SidebarLink({ item, active }: { item: NavItem; active: boolean }) {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  useEffect(() => startCalendarAutoRefresh(), []);
 
   return (
     <div className="flex min-h-dvh">

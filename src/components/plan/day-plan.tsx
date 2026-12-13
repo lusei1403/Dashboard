@@ -11,11 +11,12 @@ import {
   type DragMoveEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { AlertTriangle, CalendarPlus, ChevronDown, Clock, GripHorizontal, Inbox, MapPin } from "lucide-react";
+import { AlertTriangle, CalendarPlus, ChevronDown, Clock, GripHorizontal, Inbox, MapPin, CalendarSync } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import { AUTO_SCROLL, haptic, useDndSensors } from "@/components/dnd/sensors";
+import { EventChip } from "@/components/events/event-chip";
 import { EventDialog } from "@/components/events/event-dialog";
 import { CategoryDot } from "@/components/todo/category-dot";
 import { TodoDialog } from "@/components/todo/todo-dialog";
@@ -62,7 +63,8 @@ export function DayPlan() {
   const lastDragEnd = useRef(0);
   const timelineRef = useRef<HTMLDivElement>(null);
 
-  const dayEvents = useMemo(() => (events ?? []).filter((e) => e.date === day), [events, day]);
+  const dayEvents = useMemo(() => (events ?? []).filter((e) => e.date === day && !e.allDay), [events, day]);
+  const allDayEvents = useMemo(() => (events ?? []).filter((e) => e.date === day && e.allDay), [events, day]);
   const scheduled = useMemo(
     () => (todos ?? []).filter((t) => t.plannedDate === day && t.scheduledTime && t.status !== "done"),
     [todos, day],
@@ -201,6 +203,14 @@ export function DayPlan() {
           <span>Frei {fmtDuration(freeMin)}</span>
         </div>
       </div>
+
+      {allDayEvents.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-2 px-4 md:px-8" data-testid="allday-events">
+          {allDayEvents.map((e) => (
+            <EventChip key={e.id} event={e} onClick={() => setEventDialog({ event: e })} className="w-auto max-w-full" />
+          ))}
+        </div>
+      )}
 
       {conflictCount > 0 && (
         <div
@@ -399,8 +409,9 @@ function EventBlock({ block, event, onOpen }: { block: PlacedBlock; event: Calen
       style={blockStyle(block)}
     >
       <div className={cn("flex gap-1.5", short ? "items-center" : "flex-col")}>
-        <span className="text-[11px] font-medium tabular-nums">
+        <span className="flex items-center gap-1 text-[11px] font-medium tabular-nums">
           {event.start}–{event.end}
+          {event.external && <CalendarSync className="size-3 opacity-70" aria-label="aus dem iPhone-Kalender" />}
         </span>
         <span className="truncate text-xs font-semibold text-foreground">{event.title}</span>
       </div>

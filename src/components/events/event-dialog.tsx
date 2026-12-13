@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Trash2 } from "lucide-react";
+import { CalendarSync, Clock, MapPin, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createEvent, deleteEvent, updateEvent, type CalendarEvent } from "@/lib/data";
-import { minToTime, timeToMin } from "@/lib/date";
+import { fmtDay, minToTime, timeToMin } from "@/lib/date";
 
 export function EventDialog({
   open,
@@ -55,6 +55,41 @@ export function EventDialog({
     await deleteEvent(event.id);
     toast(`Termin „${event.title}“ gelöscht`, { duration: 2000 });
     onOpenChange(false);
+  }
+
+  if (event?.external) {
+    return (
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="pr-8 [overflow-wrap:anywhere]">{event.title}</DialogTitle>
+            <DialogDescription className="flex items-center gap-1.5">
+              <CalendarSync className="size-3.5" /> Aus deinem iPhone-Kalender – nur zum Ansehen
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-2 text-sm">
+            <div className="flex items-center gap-2">
+              <Clock className="size-4 text-muted-foreground" />
+              {fmtDay(event.date, "EEEE, d. MMMM")}
+              {event.allDay ? ", ganztägig" : `, ${event.start}–${event.end}`}
+            </div>
+            {event.location && (
+              <div className="flex items-center gap-2 [overflow-wrap:anywhere]">
+                <MapPin className="size-4 shrink-0 text-muted-foreground" />
+                {event.location}
+              </div>
+            )}
+            {event.note && <p className="whitespace-pre-line text-muted-foreground [overflow-wrap:anywhere]">{event.note}</p>}
+          </div>
+          <p className="text-xs text-muted-foreground">Ändern oder löschen kannst du ihn in der Kalender-App auf deinem iPhone.</p>
+          <DialogFooter>
+            <Button type="button" onClick={() => onOpenChange(false)}>
+              Schließen
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
   }
 
   return (

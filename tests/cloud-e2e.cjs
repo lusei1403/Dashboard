@@ -99,6 +99,21 @@ async function login(page, pw = 'geheim123') {
   ok(await visible(p3.getByText('Geräte-Aufgabe 1').first(), 5000), 'in der App sichtbar');
   ok(await p3.evaluate(() => localStorage.getItem('dashboard.db.v1') === null), 'alte lokale Kopie vom Gerät entfernt');
 
+  console.log('Kalender-Abo (Konto)');
+  await p1.goto(BASE + '/einstellungen');
+  const card = p1.getByTestId('calendar-card');
+  await card.getByLabel('Kalender-Link').fill('webcal://p52-caldav.icloud.com/published/2/TESTabcd');
+  await card.getByRole('button', { name: 'Hinzufügen' }).click();
+  ok(await until(async () => ((await state()).meta['11111111-1111-1111-1111-111111111111'] || {}).calendar_urls?.length === 1), 'Link im Konto gespeichert (nicht in der Datenbank-Tabelle)');
+  ok(await visible(card.getByText(/Kalender nicht erreichbar|Termine?$/).first(), 15000), 'Server hat die Anmeldung akzeptiert und den Kalender versucht');
+  ok((await card.getByText('Bitte neu anmelden').count()) === 0, 'kein Anmeldefehler');
+  const anon = await p1.request.post(BASE + '/api/kalender', { data: { urls: [] } });
+  ok(anon.status() === 401, 'ohne Anmeldung → 401');
+  const fake = await p1.request.post(BASE + '/api/kalender', { data: { urls: [] }, headers: { authorization: 'Bearer tok-gibtsnicht' } });
+  ok(fake.status() === 401, 'mit falschem Schlüssel → 401');
+  await p2.goto(BASE + '/einstellungen');
+  ok(await visible(p2.getByTestId('calendar-card').getByText('Kalender 1'), 8000), 'zweites Gerät sieht den Kalender-Link');
+
   const rls = (await state()).db.todos.every((t) => t.user_id === '11111111-1111-1111-1111-111111111111');
   ok(rls, 'alle Zeilen gehören dem Nutzer');
   ok(errors.length === 0, 'keine Seitenfehler ' + errors.join(' | '));

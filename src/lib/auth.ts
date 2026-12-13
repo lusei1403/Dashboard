@@ -2,6 +2,7 @@
  * Anmeldung (Supabase Auth) und Umschalten der Datenquelle.
  * Ohne Supabase-Konfiguration läuft die App im lokalen Modus weiter.
  */
+import { clearCalendarCache } from "@/lib/calendar";
 import { AUTH_STORAGE_KEY, getSupabase, isCloudConfigured } from "@/lib/supabase/client";
 import { currentSource, setSource } from "@/lib/data/active-source";
 import { createCloudSource, setOnline, type CloudSource } from "@/lib/data/cloud-source";
@@ -136,6 +137,7 @@ export async function signIn(email: string, password: string): Promise<string | 
 export async function signOut() {
   const sb = getSupabase();
   cloud()?.forget();
+  clearCalendarCache();
   deactivate();
   resetCache();
   await sb?.auth.signOut({ scope: "local" });

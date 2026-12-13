@@ -75,6 +75,10 @@ export interface CalendarEvent {
   end: TimeStr;
   location?: string;
   note?: string;
+  /** Aus dem abonnierten iPhone-Kalender – nur lesbar */
+  external?: true;
+  /** Ganztägiger Termin (start 00:00, end 23:59) */
+  allDay?: true;
 }
 
 export type EventInput = Omit<CalendarEvent, "id">;

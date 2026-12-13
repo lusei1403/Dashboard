@@ -329,6 +329,77 @@ async function swipe(page, el, dx, dy = 0, { hold = 0, steps = 8, stepMs = 12 } 
     await c.close();
   }
 
+  if (run('kalender')) {
+    console.log('Kalender-Abo');
+    const d = await deskCtx(); const p = await d.newPage(); watch(p);
+    const today = await p.evaluate(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna' }).format(new Date())).catch(() => null)
+      || new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna' }).format(new Date());
+    const calls = [];
+    await p.route('**/api/kalender', async (route) => {
+      calls.push(route.request().postDataJSON());
+      const urls = route.request().postDataJSON().urls;
+      await route.fulfill({ json: {
+        results: urls.map(() => ({ ok: true, count: 2 })),
+        events: urls.length ? [
+          { id: 'ical0:a', title: 'Arzt (iPhone)', date: today, start: '07:00', end: '07:30', location: 'Ordination', external: true },
+          { id: 'ical0:b', title: 'Geburtstag Oma', date: today, start: '00:00', end: '23:59', allDay: true, external: true },
+        ] : [],
+      } });
+    });
+    await p.goto(BASE + '/einstellungen');
+    const card = p.getByTestId('calendar-card');
+    ok(await visible(card), 'Karte „Kalender“ in den Einstellungen');
+    ok((await card.innerText()).includes('Öffentlicher Kalender'), 'Anleitung fürs iPhone sichtbar');
+    const input = card.getByLabel('Kalender-Link');
+    await input.fill('https://evil.com/kalender.ics');
+    await card.getByRole('button', { name: 'Hinzufügen' }).click();
+    ok(await visible(card.getByText(/kein iCloud-Kalender-Link/)), 'falscher Link wird abgelehnt');
+    const before = calls.length;
+    await input.fill('webcal://p52-caldav.icloud.com/published/2/GEHEIMabcd');
+    await card.getByRole('button', { name: 'Hinzufügen' }).click();
+    ok(await visible(card.getByText(/p52-caldav\.icloud\.com · …abcd/)), 'Link wird gekürzt angezeigt (Geheimteil versteckt)');
+    ok(await visible(card.getByText('2 Termine')), 'Stand: 2 Termine');
+    ok(calls.length > before && calls.at(-1).urls[0].includes('GEHEIMabcd'), 'Termine über /api/kalender geholt');
+
+    await p.goto(BASE + '/woche');
+    const chip = p.getByTestId('event-chip').filter({ hasText: 'Arzt (iPhone)' }).first();
+    ok(await visible(chip), 'Kalender-Termin in der Woche');
+    ok(await visible(p.getByTestId('event-chip').filter({ hasText: 'Geburtstag Oma' }).first().getByText('ganztägig')), 'ganztägig angezeigt');
+    await chip.click();
+    const dlg = p.getByRole('dialog');
+    ok(await visible(dlg.getByText(/nur zum Ansehen/)), 'Dialog: nur zum Ansehen');
+    ok((await dlg.getByRole('button', { name: /Löschen|Speichern/ }).count()) === 0, 'kein Löschen/Speichern');
+    await dlg.getByRole('button', { name: 'Schließen' }).first().click();
+
+    await p.unroute('**/api/kalender');
+    await p.route('**/api/kalender', (r) => r.abort());
+    await p.reload();
+    ok(await visible(p.getByTestId('event-chip').filter({ hasText: 'Arzt (iPhone)' }).first()), 'nach Neuladen ohne Netz noch da (Zwischenspeicher)');
+
+    await p.goto(BASE + '/');
+    await p.keyboard.press('Control+k');
+    await p.getByRole('combobox', { name: 'Suchen' }).fill('arzt (iphone)');
+    ok(await visible(p.getByRole('option', { name: /Arzt \(iPhone\)/ })), 'Suche findet Kalender-Termin');
+    await p.keyboard.press('Escape');
+
+    await p.unroute('**/api/kalender');
+    await p.route('**/api/kalender', (r) => r.fulfill({ json: { results: [], events: [] } }));
+    await p.goto(BASE + '/einstellungen');
+    await p.getByRole('button', { name: 'Kalender 1 entfernen' }).click();
+    await p.waitForTimeout(500);
+    await p.goto(BASE + '/woche');
+    await p.getByTestId('event-chip').first().waitFor();
+    ok((await p.getByText('Arzt (iPhone)').count()) === 0, 'Link entfernt → Termine weg');
+
+    const bad = await p.request.post(BASE + '/api/kalender', { data: { urls: 'x' } });
+    ok(bad.status() === 400, 'Server: ungültige Anfrage → 400');
+    const foreign = await p.request.post(BASE + '/api/kalender', { data: { urls: [] }, headers: { origin: 'https://evil.example' } });
+    ok(foreign.status() === 403, 'Server: fremde Seite → 403');
+    const real = await (await p.request.post(BASE + '/api/kalender', { data: { urls: ['https://evil.com/a.ics'] } })).json();
+    ok(real.results[0].error === 'Link ungültig', 'Server: fremder Host wird nicht abgerufen');
+    await d.close();
+  }
+
   console.log(errors.length ? 'Konsolenfehler:\n' + errors.join('\n') : 'Keine Konsolenfehler');
   if (errors.length) failed++;
   console.log(failed ? `\n${failed} TEST(S) FEHLGESCHLAGEN` : '\nALLE TESTS BESTANDEN');

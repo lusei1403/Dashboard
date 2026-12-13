@@ -85,6 +85,17 @@ Die installierte App zeigt dann unten den Hinweis **„Neue Version verfügbar �
 - **Passwort vergessen?** Supabase öffnen → *Authentication → Users* → beim Benutzer auf **⋯ → Reset password**
   bzw. ein neues Passwort setzen.
 
+## Kalender vom iPhone anzeigen
+
+1. iPhone: App **Kalender** → unten **Kalender** → beim gewünschten Kalender **ⓘ**.
+2. **Öffentlicher Kalender** einschalten → **Link teilen …** → **Kopieren**.
+3. Dashboard: **Einstellungen → Kalender** → Link einfügen → **Hinzufügen**.
+
+- Die Termine erscheinen unter Heute, Woche, Morgen und in der Suche (mit 🔄-Kalender-Symbol), nur zum Ansehen.
+- Sie aktualisieren sich beim Öffnen und alle 30 Minuten (oder „Jetzt aktualisieren“). Bis zu 5 Kalender.
+- Der Link wird nur in deinem Konto gespeichert. Wer ihn kennt, kann den Kalender lesen – gib ihn niemandem.
+- Nicht mehr gewünscht? Link in den Einstellungen entfernen und am iPhone „Öffentlicher Kalender“ ausschalten.
+
 ## Datensicherung
 
 - **Einstellungen → Sicherung herunterladen** speichert alles als Datei. Das ist ab und zu sinnvoll.

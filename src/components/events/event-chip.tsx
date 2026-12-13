@@ -1,6 +1,6 @@
 "use client";
 
-import { MapPin } from "lucide-react";
+import { CalendarSync, MapPin } from "lucide-react";
 import type { CalendarEvent } from "@/lib/data";
 import { cn } from "@/lib/utils";
 
@@ -26,8 +26,9 @@ export function EventChip({
         className,
       )}
     >
-      <div className="text-[11px] font-medium text-chart-1 tabular-nums">
-        {event.start}–{event.end}
+      <div className="flex items-center gap-1 text-[11px] font-medium text-chart-1 tabular-nums">
+        {event.allDay ? "ganztägig" : `${event.start}–${event.end}`}
+        {event.external && <CalendarSync className="size-3 opacity-70" aria-label="aus dem iPhone-Kalender" />}
       </div>
       <div lang="de" className="text-sm leading-snug font-medium hyphens-auto [overflow-wrap:anywhere]">
         {event.title}

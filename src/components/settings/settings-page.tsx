@@ -5,6 +5,7 @@ import { useTheme } from "next-themes";
 import { CloudCheck, CloudOff, Download, LogOut, Plus, RefreshCw, RotateCcw, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/page-header";
+import { CalendarCard } from "./calendar-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -58,6 +59,7 @@ export function SettingsPage() {
       <PageHeader title="Einstellungen" />
       <div className="space-y-4 px-4 md:px-8">
         {cloud && <AccountCard email={auth.email} />}
+        <CalendarCard />
 
         <Card>
           <CardHeader>

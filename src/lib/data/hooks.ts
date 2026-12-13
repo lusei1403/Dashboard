@@ -4,6 +4,7 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { getCached, revalidate, subscribe, type QueryKey } from "./cache";
 import "./api"; // registriert die Lade-Funktionen
 import type { CalendarEvent, Category, HealthEntry, Todo } from "./types";
+import { mergeEvents, useExternalEvents } from "@/lib/calendar";
 
 function useQuery<T>(key: QueryKey): T | undefined {
   const value = useSyncExternalStore(
@@ -18,7 +19,12 @@ function useQuery<T>(key: QueryKey): T | undefined {
 }
 
 export const useTodos = () => useQuery<Todo[]>("todos");
-export const useEvents = () => useQuery<CalendarEvent[]>("events");
+/** Eigene Termine plus Termine aus dem abonnierten iPhone-Kalender (nur lesbar). */
+export function useEvents(): CalendarEvent[] | undefined {
+  const own = useQuery<CalendarEvent[]>("events");
+  const ext = useExternalEvents();
+  return useMemo(() => own && mergeEvents(own, ext), [own, ext]);
+}
 export const useHealth = () => useQuery<HealthEntry[]>("health");
 export const useCategories = () => useQuery<Category[]>("categories");
 

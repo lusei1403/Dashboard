@@ -12,7 +12,7 @@ export interface NextEvent {
 
 /** Laufender oder nächster Termin heute. */
 export function nextEventInfo(events: CalendarEvent[], today: DayStr, nowMin: number): NextEvent | undefined {
-  const list = events.filter((e) => e.date === today).sort((a, b) => timeToMin(a.start) - timeToMin(b.start));
+  const list = events.filter((e) => e.date === today && !e.allDay).sort((a, b) => timeToMin(a.start) - timeToMin(b.start));
   const running = list.find((e) => timeToMin(e.start) <= nowMin && nowMin < timeToMin(e.end));
   if (running) return { event: running, state: "running", minutes: timeToMin(running.end) - nowMin };
   const next = list.find((e) => timeToMin(e.start) > nowMin);

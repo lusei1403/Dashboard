@@ -7,18 +7,19 @@ let requests = 0;
 
 function cors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,DELETE,OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', '*');
   res.setHeader('Access-Control-Expose-Headers', '*');
 }
 function json(res, code, body) { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(body === undefined ? '' : JSON.stringify(body)); }
-function userFrom(req) { const m = /Bearer tok-(.+)/.exec(req.headers.authorization || ''); return m ? m[1] : null; }
+function userFrom(req) { const m = /Bearer tok-(.+)/.exec(req.headers.authorization || ''); return m && Object.values(USERS).some((u) => u.id === m[1]) ? m[1] : null; }
 function filters(url) {
   const f = [];
   for (const [k, v] of url.searchParams) if (v.startsWith('eq.')) f.push([k, v.slice(3)]);
   return f;
 }
 
+const META = {};
 http.createServer((req, res) => {
   cors(res);
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
@@ -28,7 +29,7 @@ http.createServer((req, res) => {
   req.on('end', () => {
     requests++; if (process.env.LOG) console.log(new Date().toISOString().slice(11,23), req.method, url.pathname + url.search.slice(0, 40));
     // ---- Test-Steuerung ----
-    if (url.pathname === '/__state') return json(res, 200, { db, requests });
+    if (url.pathname === '/__state') return json(res, 200, { db, requests, meta: META });
     if (url.pathname === '/__reset') { for (const k in db) db[k] = []; return json(res, 200, {}); }
     // ---- Auth ----
     if (url.pathname === '/auth/v1/token') {
@@ -37,12 +38,14 @@ http.createServer((req, res) => {
       if (!u || u.password !== password) return json(res, 400, { code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' });
       const now = Math.floor(Date.now() / 1000);
       return json(res, 200, { access_token: 'tok-' + u.id, token_type: 'bearer', expires_in: 3600, expires_at: now + 3600, refresh_token: 'ref-' + u.id,
-        user: { id: u.id, aud: 'authenticated', role: 'authenticated', email, app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() } });
+        user: { id: u.id, aud: 'authenticated', role: 'authenticated', email, app_metadata: {}, user_metadata: META[u.id] || {}, created_at: new Date().toISOString() } });
     }
     if (url.pathname === '/auth/v1/logout') { res.writeHead(204); return res.end(); }
     if (url.pathname === '/auth/v1/user') {
       const uid = userFrom(req); const email = Object.keys(USERS).find((e) => USERS[e].id === uid);
-      return uid ? json(res, 200, { id: uid, email, aud: 'authenticated' }) : json(res, 401, { msg: 'no' });
+      if (!uid) return json(res, 401, { msg: 'no' });
+      if (req.method === 'PUT') META[uid] = { ...(META[uid] || {}), ...(JSON.parse(body || '{}').data || {}) };
+      return json(res, 200, { id: uid, email, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: META[uid] || {}, created_at: new Date().toISOString() });
     }
     // ---- PostgREST ----
     const m = /^\/rest\/v1\/(\w+)$/.exec(url.pathname);
