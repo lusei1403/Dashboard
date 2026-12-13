@@ -15,7 +15,7 @@ import {
 } from "@dnd-kit/core";
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ChevronRight, Plus, Search } from "lucide-react";
+import { ChevronRight, Plus, SlidersHorizontal } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -176,7 +176,7 @@ export function TodoBoard() {
             aria-expanded={showFilters || filtering}
             onClick={() => setShowFilters((v) => !v)}
           >
-            <Search className="size-5" />
+            <SlidersHorizontal className="size-5" />
           </Button>
         </div>
         <div className={cn(!(showFilters || filtering) && "max-md:hidden")}>

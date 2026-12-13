@@ -11,12 +11,12 @@ import {
   type DragMoveEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { AlertTriangle, CalendarPlus, ChevronDown, Clock, GripHorizontal, Inbox, MapPin, CalendarSync } from "lucide-react";
+import { AlertTriangle, CalendarPlus, ChevronDown, Clock, GripHorizontal, Inbox, MapPin } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import { AUTO_SCROLL, haptic, useDndSensors } from "@/components/dnd/sensors";
-import { EventChip } from "@/components/events/event-chip";
+import { EventChip, IcalTag } from "@/components/events/event-chip";
 import { EventDialog } from "@/components/events/event-dialog";
 import { CategoryDot } from "@/components/todo/category-dot";
 import { TodoDialog } from "@/components/todo/todo-dialog";
@@ -403,7 +403,8 @@ function EventBlock({ block, event, onOpen }: { block: PlacedBlock; event: Calen
       data-testid="plan-event"
       data-overlap={block.overlaps || undefined}
       className={cn(
-        "absolute z-[5] flex flex-col justify-start overflow-hidden rounded-lg border-l-[3px] border-chart-1 bg-chart-1/15 px-2 py-1 text-left text-chart-1",
+        "absolute z-[5] flex flex-col justify-start overflow-hidden rounded-lg border-l-[3px] px-2 py-1 text-left",
+        event.external ? "border-ical bg-ical/15 text-ical" : "border-event bg-event/15 text-event",
         block.overlaps && "border-destructive bg-[repeating-linear-gradient(135deg,transparent,transparent_6px,color-mix(in_oklch,var(--destructive)_14%,transparent)_6px,color-mix(in_oklch,var(--destructive)_14%,transparent)_12px)] text-destructive ring-2 ring-destructive",
       )}
       style={blockStyle(block)}
@@ -411,7 +412,7 @@ function EventBlock({ block, event, onOpen }: { block: PlacedBlock; event: Calen
       <div className={cn("flex gap-1.5", short ? "items-center" : "flex-col")}>
         <span className="flex items-center gap-1 text-[11px] font-medium tabular-nums">
           {event.start}–{event.end}
-          {event.external && <CalendarSync className="size-3 opacity-70" aria-label="aus dem iPhone-Kalender" />}
+          {event.external && <IcalTag className="ml-0.5" />}
         </span>
         <span className="truncate text-xs font-semibold text-foreground">{event.title}</span>
       </div>
