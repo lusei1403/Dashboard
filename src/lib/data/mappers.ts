@@ -32,6 +32,10 @@ export function todoToRow(t: Todo, userId: string): Row {
     sort_order: t.order,
     created_at: t.createdAt,
     completed_at: val(t.completedAt),
+    // Neue Spalten (Datenbank-Update 002) nur senden, wenn gesetzt
+    ...(t.recurrence !== undefined && { recurrence: t.recurrence }),
+    ...(t.subtasks !== undefined && { subtasks: t.subtasks }),
+    ...(t.focusMin !== undefined && { focus_min: t.focusMin }),
   };
 }
 export function rowToTodo(r: Row): Todo {
@@ -49,6 +53,9 @@ export function rowToTodo(r: Row): Todo {
     order: Number(r.sort_order),
     createdAt: String(r.created_at),
     completedAt: opt(r.completed_at as string | null),
+    recurrence: opt(r.recurrence as Todo["recurrence"] | null),
+    subtasks: opt(r.subtasks as Todo["subtasks"] | null),
+    focusMin: r.focus_min === null || r.focus_min === undefined ? undefined : Number(r.focus_min),
   };
 }
 

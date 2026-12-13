@@ -15,7 +15,7 @@ export type TodoStatus = "backlog" | "week" | "today" | "done";
 export const TODO_STATUSES: TodoStatus[] = ["backlog", "week", "today", "done"];
 
 export const STATUS_LABEL: Record<TodoStatus, string> = {
-  backlog: "Backlog",
+  backlog: "Später",
   week: "Diese Woche",
   today: "Heute",
   done: "Erledigt",
@@ -29,6 +29,15 @@ export const PRIORITY_LABEL: Record<Priority, string> = {
   2: "Mittel",
   3: "Niedrig",
 };
+
+/** Wiederholung eines To-dos. "none" = ausdrücklich keine (zum Zurücksetzen). */
+export type Recurrence = "none" | "daily" | "weekdays" | "weekly" | "monthly";
+
+export interface Subtask {
+  id: ID;
+  title: string;
+  done: boolean;
+}
 
 export interface Todo {
   id: ID;
@@ -48,6 +57,12 @@ export interface Todo {
   order: number;
   createdAt: string;
   completedAt?: string;
+  recurrence?: Recurrence;
+  subtasks?: Subtask[];
+  /** Mit dem Fokus-Timer gearbeitete Minuten */
+  focusMin?: number;
+  /** Nur lokal: ID des beim Erledigen erzeugten Folge-Exemplars (für Rückgängig) */
+  nextId?: ID;
 }
 
 export type TodoInput = Partial<Omit<Todo, "id" | "createdAt" | "order">> & { title: string };

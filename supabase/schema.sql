@@ -31,6 +31,9 @@ create table if not exists public.todos (
   sort_order     double precision not null default 0,
   created_at     timestamptz not null default now(),
   completed_at   timestamptz,
+  recurrence     text check (recurrence is null or recurrence in ('none', 'daily', 'weekdays', 'weekly', 'monthly')),
+  subtasks       jsonb check (subtasks is null or jsonb_typeof(subtasks) = 'array'),
+  focus_min      integer check (focus_min is null or focus_min >= 0),
   updated_at     timestamptz not null default now(),
   primary key (user_id, id)
 );
