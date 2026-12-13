@@ -136,6 +136,58 @@ async function swipe(page, el, dx, dy = 0) {
     await c.close();
   }
 
+  if (run('dialog')) {
+    console.log('Dialog: Wiederholung + Unteraufgaben');
+    const d = await deskCtx(); const p = await d.newPage(); watch(p);
+    await p.goto(BASE + '/todos'); await p.waitForSelector('[data-testid=todo-card]');
+    const db = () => p.evaluate(() => JSON.parse(localStorage.getItem('dashboard.db.v1')).todos);
+    const today = await p.evaluate(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna' }).format(new Date()));
+    const plus7 = await p.evaluate(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna' }).format(new Date(Date.now() + 7 * 864e5)));
+    await p.getByRole('button', { name: 'Neues To-do' }).click();
+    const dlg = p.getByRole('dialog');
+    await dlg.getByLabel('Titel').fill('Müll rausbringen');
+    await dlg.getByLabel('Geplant für').fill(today);
+    await dlg.getByLabel('Wiederholen').selectOption('weekly');
+    const sub = dlg.getByPlaceholder('Unteraufgabe hinzufügen …');
+    await sub.fill('Sack zubinden'); await sub.press('Enter');
+    await sub.fill('Tonne rausstellen'); await sub.press('Enter');
+    ok((await dlg.getByRole('checkbox', { name: /Sack zubinden|Tonne rausstellen/ }).count()) === 2, 'zwei Unteraufgaben im Dialog');
+    await dlg.getByRole('button', { name: 'Löschen: Tonne rausstellen' }).click();
+    ok((await dlg.getByRole('checkbox').count()) === 1, 'Unteraufgabe löschen');
+    await sub.fill('Tonne rausstellen'); await sub.press('Enter');
+    ok(await visible(dlg), 'Enter in der Checkliste schließt den Dialog nicht');
+    await dlg.getByRole('button', { name: 'Anlegen' }).click();
+    await dlg.waitFor({ state: 'hidden' });
+    const card = p.getByTestId('todo-card').filter({ hasText: 'Müll rausbringen' });
+    ok(await visible(card.getByLabel('Wiederholt sich')), 'Karte: Wiederholungs-Symbol');
+    ok(await visible(card.getByText('0/2')), 'Karte: 0/2 Unteraufgaben');
+    const t = (await db()).find((x) => x.title === 'Müll rausbringen');
+    ok(t.recurrence === 'weekly' && t.subtasks.map((s) => s.title).join('|') === 'Sack zubinden|Tonne rausstellen', 'gespeichert: wöchentlich + Reihenfolge');
+
+    await card.getByRole('button').filter({ hasText: 'Müll rausbringen' }).click();
+    await dlg.getByRole('checkbox', { name: 'Sack zubinden' }).click();
+    await p.waitForTimeout(300);
+    await dlg.getByRole('button', { name: 'Abbrechen' }).click();
+    ok(await visible(card.getByText('1/2')), 'abhaken → Karte zeigt 1/2 (sofort gespeichert)');
+
+    await card.getByRole('checkbox', { name: 'Als erledigt markieren' }).click();
+    await p.waitForTimeout(600);
+    const all = (await db()).filter((x) => x.title === 'Müll rausbringen');
+    const next = all.find((x) => x.status !== 'done');
+    ok(all.length === 2 && next && next.plannedDate === plus7, `erledigt → neues To-do am ${next && next.plannedDate} (erwartet ${plus7})`);
+    ok(next && next.subtasks.every((s) => !s.done), 'Unteraufgaben beim nächsten Mal wieder offen');
+    await d.close();
+
+    const c = await phoneCtx(); const m = await c.newPage(); watch(m);
+    await m.goto(BASE + '/todos'); await m.waitForSelector('[data-testid=todo-card]');
+    await m.getByPlaceholder(/Neues To-do/).fill('Blumen gießen *werktags');
+    await m.getByPlaceholder(/Neues To-do/).press('Enter');
+    await m.waitForTimeout(400);
+    const q = await m.evaluate(() => JSON.parse(localStorage.getItem('dashboard.db.v1')).todos.find((x) => x.title === 'Blumen gießen'));
+    ok(q && q.recurrence === 'weekdays', 'Schnelleingabe „*werktags“ → werktags');
+    await c.close();
+  }
+
   console.log(errors.length ? 'Konsolenfehler:\n' + errors.join('\n') : 'Keine Konsolenfehler');
   if (errors.length) failed++;
   console.log(failed ? `\n${failed} TEST(S) FEHLGESCHLAGEN` : '\nALLE TESTS BESTANDEN');

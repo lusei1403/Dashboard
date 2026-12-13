@@ -18,12 +18,17 @@ import {
   updateTodo,
   useCategoryList,
   moveTodo,
+  toggleSubtask,
   type Priority,
+  type Recurrence,
+  type Subtask,
   type Todo,
   type TodoStatus,
 } from "@/lib/data";
 import { cn } from "@/lib/utils";
+import { RECURRENCE_LABEL } from "@/lib/recurrence";
 import { CategoryDot } from "./category-dot";
+import { SubtaskList } from "./subtask-list";
 
 const DURATIONS = [10, 15, 30, 45, 60, 90, 120];
 
@@ -36,6 +41,8 @@ type Draft = {
   categoryId: string;
   status: TodoStatus;
   plannedDate: string;
+  recurrence: Recurrence;
+  subtasks: Subtask[];
 };
 
 function toDraft(t?: Partial<Todo>): Draft {
@@ -48,6 +55,8 @@ function toDraft(t?: Partial<Todo>): Draft {
     categoryId: t?.categoryId ?? "",
     status: t?.status ?? "backlog",
     plannedDate: t?.plannedDate ?? "",
+    recurrence: t?.recurrence ?? "none",
+    subtasks: t?.subtasks ?? [],
   };
 }
 
@@ -80,6 +89,8 @@ export function TodoDialog({
       durationMin: d.durationMin,
       dueDate: d.dueDate || undefined,
       categoryId: d.categoryId || undefined,
+      recurrence: d.recurrence === "none" && !todo?.recurrence ? undefined : d.recurrence,
+      subtasks: d.subtasks.length || todo?.subtasks?.length ? d.subtasks : undefined,
     };
     if (todo) {
       const plannedChanged = (todo.plannedDate ?? "") !== d.plannedDate;
@@ -110,7 +121,7 @@ export function TodoDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{todo ? "To-do bearbeiten" : "Neues To-do"}</DialogTitle>
-          <DialogDescription className="sr-only">Titel, Notiz, Priorität, Dauer, Fälligkeit und Kategorie</DialogDescription>
+          <DialogDescription className="sr-only">Titel, Notiz, Priorität, Dauer, Fälligkeit, Kategorie, Wiederholung und Checkliste</DialogDescription>
         </DialogHeader>
         <form onSubmit={save} className="grid gap-4">
           <div className="grid gap-2">
@@ -200,6 +211,28 @@ export function TodoDialog({
                 ))}
               </NativeSelect>
             </div>
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="todo-repeat">Wiederholen</Label>
+            <NativeSelect
+              id="todo-repeat"
+              value={d.recurrence}
+              onChange={(e) => set("recurrence", e.target.value as Recurrence)}
+            >
+              {(Object.keys(RECURRENCE_LABEL) as Recurrence[]).map((r) => (
+                <option key={r} value={r}>
+                  {RECURRENCE_LABEL[r]}
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
+          <div className="grid gap-2">
+            <Label>Checkliste</Label>
+            <SubtaskList
+              value={d.subtasks}
+              onChange={(v) => set("subtasks", v)}
+              onToggle={todo ? (id) => void toggleSubtask(todo.id, id) : undefined}
+            />
           </div>
           <DialogFooter className="mt-1">
             {todo && (

@@ -7,14 +7,25 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { addDaysStr, fmtDay, fmtDuration, relativeDayLabel, todayStr, weekDays } from "@/lib/date";
 import { createTodo, PRIORITY_LABEL, useCategoryList, type Category, type TodoInput, type TodoStatus, STATUS_LABEL } from "@/lib/data";
+import { RECURRENCE_LABEL } from "@/lib/recurrence";
 import { cn } from "@/lib/utils";
 import { CategoryDot } from "./category-dot";
 
 const DAY_WORDS: Record<string, number> = { mo: 0, di: 1, mi: 2, do: 3, fr: 4, sa: 5, so: 6 };
 
+const REPEAT_WORDS: Record<string, NonNullable<TodoInput["recurrence"]>> = {
+  täglich: "daily",
+  taeglich: "daily",
+  werktags: "weekdays",
+  wöchentlich: "weekly",
+  woechentlich: "weekly",
+  monatlich: "monthly",
+};
+
 /**
  * Liest eine Zeile wie „Bericht schreiben #arbeit !1 45m @morgen“.
  *  #kategorie · !1/!2/!3 (Priorität) · 30m / 1h / 1,5h (Dauer) · @heute / @morgen / @fr (Tag)
+ *  *täglich / *werktags / *wöchentlich / *monatlich (Wiederholung)
  */
 export function parseQuickAdd(line: string, categories: Category[], defaultStatus: TodoStatus) {
   const today = todayStr();
@@ -34,6 +45,10 @@ export function parseQuickAdd(line: string, categories: Category[], defaultStatu
     if ((m = w.match(/^!(1|2|3|hoch|mittel|niedrig)$/))) {
       const map: Record<string, 1 | 2 | 3> = { "1": 1, "2": 2, "3": 3, hoch: 1, mittel: 2, niedrig: 3 };
       input.priority = map[m[1]];
+      continue;
+    }
+    if (w.startsWith("*") && REPEAT_WORDS[w.slice(1)]) {
+      input.recurrence = REPEAT_WORDS[w.slice(1)];
       continue;
     }
     if (w === "!") {
@@ -90,7 +105,7 @@ export function QuickAdd({
     });
   }
 
-  const hasTokens = parsed.categoryId || parsed.priority || parsed.durationMin || parsed.plannedDate;
+  const hasTokens = parsed.categoryId || parsed.priority || parsed.durationMin || parsed.plannedDate || parsed.recurrence;
 
   return (
     <form onSubmit={submit} className={cn("space-y-2", className)}>
@@ -134,13 +149,16 @@ export function QuickAdd({
               {parsed.durationMin && (
                 <span className="rounded-md bg-muted px-1.5 py-0.5">{fmtDuration(parsed.durationMin)}</span>
               )}
+              {parsed.recurrence && (
+                <span className="rounded-md bg-muted px-1.5 py-0.5">🔁 {RECURRENCE_LABEL[parsed.recurrence]}</span>
+              )}
               {parsed.plannedDate && (
                 <span className="rounded-md bg-muted px-1.5 py-0.5">{fmtDay(parsed.plannedDate, "EEEE, d. MMM")}</span>
               )}
             </>
           ) : (
             <span>
-              Tipp: <b>#arbeit</b> Kategorie · <b>!1</b> Priorität · <b>45m</b> Dauer · <b>@morgen</b> Tag
+              Tipp: <b>#arbeit</b> Kategorie · <b>!1</b> Priorität · <b>45m</b> Dauer · <b>@morgen</b> Tag · <b>*täglich</b> Wiederholung
             </span>
           )}
         </div>

@@ -1,10 +1,11 @@
 "use client";
 
 import { useRef } from "react";
-import { AlarmClock, CalendarDays, Clock, Flag, StickyNote } from "lucide-react";
+import { AlarmClock, CalendarDays, Clock, Flag, ListChecks, Repeat, StickyNote, Timer } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { fmtDuration, relativeDayLabel } from "@/lib/date";
 import type { Category, Todo } from "@/lib/data";
+import { RECURRENCE_LABEL } from "@/lib/recurrence";
 import { cn } from "@/lib/utils";
 
 export function PriorityFlag({ priority, className }: { priority: Todo["priority"]; className?: string }) {
@@ -58,6 +59,23 @@ export function TodoMeta({
         <span className="inline-flex items-center gap-1">
           <CalendarDays className="size-3" />
           {todo.scheduledTime}
+        </span>
+      )}
+      {todo.subtasks && todo.subtasks.length > 0 && (
+        <span className="inline-flex items-center gap-1 tabular-nums" title="Unteraufgaben erledigt">
+          <ListChecks className="size-3" />
+          {todo.subtasks.filter((s) => s.done).length}/{todo.subtasks.length}
+        </span>
+      )}
+      {!!todo.focusMin && todo.focusMin > 0 && (
+        <span className="inline-flex items-center gap-1" title="Fokuszeit">
+          <Timer className="size-3" />
+          {fmtDuration(todo.focusMin)}
+        </span>
+      )}
+      {todo.recurrence && todo.recurrence !== "none" && (
+        <span role="img" aria-label="Wiederholt sich" title={`Wiederholt sich: ${RECURRENCE_LABEL[todo.recurrence]}`}>
+          <Repeat className="size-3" />
         </span>
       )}
       {todo.note && <StickyNote className="size-3" aria-label="Hat Notiz" />}
