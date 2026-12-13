@@ -172,17 +172,17 @@ async function touchDrag(page, from, to, opts = {}) {
   const phone = await browser.newContext({ ...devices['iPhone 14'], timezoneId: 'Europe/Vienna', locale: 'de-AT' });
   const m = await phone.newPage(); watch(m);
   await m.goto(BASE + '/todos'); await m.waitForSelector('[data-testid=todo-card]');
-  const mc = m.locator('[data-testid=column-backlog] [data-testid=todo-card]').first();
+  const mc = m.locator('[data-testid=column-week] [data-testid=todo-card]').first();
   const mt = (await mc.innerText()).split('\n')[0];
-  await touchDrag(m, mc, m.getByTestId('tab-today'));
-  ok(await m.locator('[data-testid=column-today]').getByText(mt).count() === 1, `„${mt}“ per Touch auf Tab „Heute“ gezogen`);
+  await mc.evaluate((e) => e.scrollIntoView({ block: 'center' })); await m.waitForTimeout(200);
+  await touchDrag(m, mc, m.locator('[data-testid=column-today] [data-testid=todo-card]').last());
+  ok(await m.locator('[data-testid=column-today]').getByText(mt).count() === 1, `„${mt}“ per Touch auf „Heute“ gezogen`);
   // normales Wischen scrollt (kein Drag)
   const before = await m.locator('[data-testid=column-backlog] [data-testid=todo-card]').count();
-  await m.evaluate(() => window.scrollTo(0, 0));
-  const scr = await m.evaluate(() => document.querySelector('[data-column]').parentElement.scrollLeft);
-  await m.getByTestId('tab-done').click(); await m.waitForTimeout(600);
-  const scr2 = await m.evaluate(() => document.querySelector('[data-column]').parentElement.scrollLeft);
-  ok(scr2 > scr, 'Tab tippen wischt zur Spalte');
+  const done = m.locator('[data-testid=column-done] [data-testid=todo-card]').first();
+  ok(!(await done.isVisible()), 'Erledigt zugeklappt');
+  await m.getByRole('button', { name: /^Erledigt/ }).click(); await m.waitForTimeout(300);
+  ok(await done.isVisible(), 'Antippen klappt „Erledigt“ auf');
   ok(before === await m.locator('[data-testid=column-backlog] [data-testid=todo-card]').count(), 'nichts versehentlich verschoben');
 
   console.log('iPhone: Woche per Touch');
@@ -198,7 +198,7 @@ async function touchDrag(page, from, to, opts = {}) {
     sat = next[5];
     dayItem = m.locator(`[data-testid=day-${next[0]}] [data-testid=week-todo]`).first();
   }
-  await dayItem.scrollIntoViewIfNeeded(); await m.waitForTimeout(200);
+  await dayItem.evaluate((e) => e.scrollIntoView({ block: 'center' })); await m.waitForTimeout(300);
   const dt = (await dayItem.innerText()).split('\n')[0];
   await touchDrag(m, dayItem, m.getByTestId(`chip-${sat}`));
   ok(await m.locator(`[data-testid=day-${sat}]`).getByText(dt).count() === 1, `„${dt}“ per Touch auf Samstag gezogen`);

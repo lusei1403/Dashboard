@@ -12,7 +12,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, Inbox } from "lucide-react";
+import { CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, Inbox, Plus } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { takeWeekGoto, WEEK_GOTO_EVENT } from "@/components/search/command-palette";
 import { Button } from "@/components/ui/button";
@@ -36,7 +36,16 @@ import {
 import { cn } from "@/lib/utils";
 import { toggleDone } from "@/components/todo/complete";
 
-/** Tages-Tabs (Handy) haben Vorrang, dann was unter dem Finger liegt. */
+/**
+ * Am Handy bleiben die Tageskästchen oben stehen – die Seite soll beim Ziehen
+ * nicht wegscrollen, sonst rutscht das Ziel unter dem Finger weg.
+ */
+const WEEK_AUTO_SCROLL = {
+  ...AUTO_SCROLL,
+  canScroll: (el: Element) => AUTO_SCROLL.canScroll(el) && window.matchMedia("(min-width: 768px)").matches,
+};
+
+/** Tageskästchen (Handy) haben Vorrang, dann was unter dem Finger liegt. */
 const collision: CollisionDetection = (args) => {
   const hits = pointerWithin(args);
   if (hits.length) {
@@ -75,7 +84,7 @@ export function WeekView() {
     return () => window.removeEventListener(WEEK_GOTO_EVENT, go);
   }, []);
   const [showBacklog, setShowBacklog] = useState(false);
-  const scroller = useRef<HTMLDivElement>(null);
+  const chipBar = useRef<HTMLDivElement>(null);
 
   const catById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
   const byId = useMemo(() => new Map((todos ?? []).map((t) => [t.id, t])), [todos]);
@@ -117,30 +126,39 @@ export function WeekView() {
     [todos],
   );
 
-  // Am Handy zum ausgewählten Tag wischen
+  const isPhone = () => !window.matchMedia("(min-width: 768px)").matches;
+
+  // Am Handy zum gewählten Tag scrollen (Tage stehen untereinander)
   function scrollToDay(day: string, smooth = true) {
     setSelectedDay(day);
-    const el = scroller.current?.querySelector<HTMLElement>(`[data-day="${day}"]`);
-    if (el && scroller.current) {
-      scroller.current.scrollTo({ left: el.offsetLeft - scroller.current.offsetLeft, behavior: smooth ? "smooth" : "auto" });
-    }
+    if (!isPhone()) return;
+    const el = document.querySelector<HTMLElement>(`[data-day="${day}"]`);
+    if (!el) return;
+    const offset = (chipBar.current?.getBoundingClientRect().height ?? 80) + 12;
+    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - offset, behavior: smooth ? "smooth" : "auto" });
   }
 
   useEffect(() => {
     // beim Wochenwechsel: heute bzw. Montag zeigen
-    const target = days.includes(today) ? today : days[0];
+    const target = days.includes(anchor) ? anchor : days.includes(today) ? today : days[0];
     const id = requestAnimationFrame(() => scrollToDay(target, false));
     return () => cancelAnimationFrame(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [days[0]]);
 
-  function onScroll() {
-    const el = scroller.current;
-    if (!el || window.matchMedia("(min-width: 768px)").matches) return;
-    const i = Math.round(el.scrollLeft / Math.max(1, el.clientWidth));
-    const d = days[Math.min(6, Math.max(0, i))];
-    if (d !== selectedDay) setSelectedDay(d);
-  }
+  // Beim Scrollen am Handy den sichtbaren Tag oben markieren
+  useEffect(() => {
+    const onScroll = () => {
+      if (!isPhone()) return;
+      const line = (chipBar.current?.getBoundingClientRect().bottom ?? 80) + 40;
+      let cur = days[0];
+      for (const el of document.querySelectorAll<HTMLElement>("[data-day]"))
+        if (el.getBoundingClientRect().top <= line && el.dataset.day) cur = el.dataset.day;
+      setSelectedDay((prev) => (prev === cur ? prev : cur));
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [days]);
 
   function onDragStart(e: DragStartEvent) {
     setActiveId(String(e.active.id).replace("todo:", ""));
@@ -195,35 +213,40 @@ export function WeekView() {
 
       <DndContext
         sensors={sensors}
-        autoScroll={AUTO_SCROLL}
+        autoScroll={WEEK_AUTO_SCROLL}
         collisionDetection={collision}
         onDragStart={onDragStart}
         onDragEnd={onDragEnd}
         onDragCancel={() => setActiveId(null)}
       >
-        {/* Tages-Tabs (Handy) */}
-        <div className="sticky top-[env(safe-area-inset-top)] z-20 bg-background/90 px-3 py-2 backdrop-blur md:hidden">
-          <div className="grid grid-cols-7 gap-1">
-            {days.map((d) => (
-              <DayChip
-                key={d}
-                day={d}
-                today={today}
-                selected={d === selectedDay}
-                dragging={!!activeId}
-                count={(todosByDay.get(d)?.filter((t) => t.status !== "done").length ?? 0) + (eventsByDay.get(d)?.length ?? 0)}
-                onClick={() => scrollToDay(d)}
-              />
-            ))}
+        <Legend />
+
+        {/* Tageskästchen (Handy) – auch Ablageziele */}
+        <div ref={chipBar} className="sticky top-[env(safe-area-inset-top)] z-20 bg-background/90 px-3 py-2 backdrop-blur md:hidden">
+          <div className="grid grid-cols-7 gap-1.5">
+            {days.map((d) => {
+              const evs = eventsByDay.get(d) ?? [];
+              return (
+                <DayChip
+                  key={d}
+                  day={d}
+                  today={today}
+                  selected={d === selectedDay}
+                  dragging={!!activeId}
+                  load={{
+                    own: evs.filter((e) => !e.external).length,
+                    ext: evs.filter((e) => e.external).length,
+                    todos: todosByDay.get(d)?.filter((t) => t.status !== "done").length ?? 0,
+                  }}
+                  onClick={() => scrollToDay(d)}
+                />
+              );
+            })}
           </div>
         </div>
 
         <div className="flex flex-col gap-4 pb-6 2xl:flex-row 2xl:px-8">
-          <div
-            ref={scroller}
-            onScroll={onScroll}
-            className="no-scrollbar flex flex-1 snap-x snap-mandatory overflow-x-auto md:grid md:snap-none md:grid-cols-7 md:gap-2 md:overflow-visible md:px-8 2xl:px-0"
-          >
+          <div className="flex flex-1 flex-col gap-3 px-4 pt-1 md:grid md:grid-cols-7 md:gap-2 md:px-8 md:pt-0 2xl:px-0">
             {days.map((d) => (
               <DayColumn
                 key={d}
@@ -289,46 +312,74 @@ export function WeekView() {
   );
 }
 
+function Legend() {
+  return (
+    <div
+      data-testid="week-legend"
+      className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 pb-1 text-xs text-muted-foreground md:px-8"
+    >
+      <span className="flex items-center gap-1.5">
+        <span className="size-2.5 rounded-sm bg-event" /> Termin
+      </span>
+      <span className="flex items-center gap-1.5">
+        <span className="size-2.5 rounded-sm bg-ical" /> iPhone-Kalender
+      </span>
+      <span className="flex items-center gap-1.5">
+        <span className="size-2.5 rounded-full border-2 border-muted-foreground/40" /> To-do
+      </span>
+    </div>
+  );
+}
+
+const barH = (n: number) => Math.min(14, 2 + n * 3);
+
 function DayChip({
   day,
   today,
   selected,
   dragging,
-  count,
+  load,
   onClick,
 }: {
   day: string;
   today: string;
   selected: boolean;
   dragging: boolean;
-  count: number;
+  load: { own: number; ext: number; todos: number };
   onClick: () => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: `chip:${day}` });
   const isToday = day === today;
+  const strong = isToday && !isOver;
+  const bars = [
+    { n: load.own, cls: strong ? "bg-primary-foreground" : "bg-event" },
+    { n: load.ext, cls: strong ? "bg-primary-foreground/70" : "bg-ical" },
+    { n: load.todos, cls: strong ? "bg-primary-foreground/45" : "bg-muted-foreground/35" },
+  ].filter((b) => b.n > 0);
   return (
     <button
       ref={setNodeRef}
       type="button"
       onClick={onClick}
       data-testid={`chip-${day}`}
+      aria-label={`${fmtDay(day, "EEEE d. MMMM")}: ${load.own + load.ext} Termine, ${load.todos} To-dos`}
       className={cn(
-        "relative flex h-14 flex-col items-center justify-center rounded-xl border border-transparent text-muted-foreground transition-all",
-        selected && "border-border bg-card text-foreground shadow-xs",
-        dragging && "border-dashed border-border",
+        "flex h-[4.25rem] flex-col items-center justify-start rounded-xl border bg-card pt-1.5 text-foreground transition-all",
+        selected && !isToday && "border-primary/50 ring-1 ring-primary/30",
+        strong && "border-primary bg-primary text-primary-foreground",
+        dragging && "border-dashed",
         isOver && "scale-105 border-primary bg-primary text-primary-foreground",
       )}
     >
-      <span className="text-[11px] font-medium uppercase">{fmtDay(day, "EEEEEE")}</span>
-      <span
-        className={cn(
-          "grid size-7 place-items-center rounded-full text-sm font-semibold tabular-nums",
-          isToday && !isOver && "bg-primary text-primary-foreground",
-        )}
-      >
-        {fmtDay(day, "d")}
+      <span className={cn("text-[10px] font-medium uppercase", strong ? "text-primary-foreground/80" : "text-muted-foreground")}>
+        {fmtDay(day, "EEEEEE")}
       </span>
-      {count > 0 && !isOver && <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-primary/60" />}
+      <span className="text-base leading-5 font-semibold tabular-nums">{fmtDay(day, "d")}</span>
+      <span className="mt-1 flex h-3.5 items-end gap-0.5" aria-hidden>
+        {bars.map((b, i) => (
+          <span key={i} data-testid="load-bar" className={cn("w-1.5 rounded-sm", b.cls)} style={{ height: barH(b.n) }} />
+        ))}
+      </span>
     </button>
   );
 }
@@ -358,42 +409,81 @@ function DayColumn({
   const isToday = day === today;
   const past = day < today;
   const planned = todos.filter((t) => t.status !== "done").reduce((s, t) => s + t.durationMin, 0);
+  const empty = todos.length === 0 && events.length === 0;
+  const allDay = events.filter((e) => e.allDay);
+  const timed = events.filter((e) => !e.allDay);
+  const label = `${isToday ? "Heute · " : ""}${fmtDay(day, "EEEE d.")}`;
+  const counts = [
+    events.length > 0 && `${events.length} ${events.length === 1 ? "Termin" : "Termine"}`,
+    todos.length > 0 && `${todos.length} ${todos.length === 1 ? "To-do" : "To-dos"}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <section
       ref={setNodeRef}
       data-day={day}
       data-testid={`day-${day}`}
+      data-empty={empty || undefined}
       className={cn(
-        "flex w-full shrink-0 snap-center flex-col gap-2 px-4 transition-colors md:w-auto md:min-w-0 md:rounded-2xl md:border md:bg-card/60 md:p-2",
+        "flex w-full scroll-mt-24 flex-col transition-colors md:w-auto md:min-w-0 md:gap-2 md:rounded-2xl md:border md:bg-card/60 md:p-2",
+        empty
+          ? "max-md:rounded-2xl max-md:border max-md:border-dashed max-md:border-muted-foreground/30"
+          : "max-md:overflow-hidden max-md:rounded-2xl max-md:border max-md:bg-card max-md:pb-2 max-md:shadow-xs",
         isToday && "md:border-primary/40 md:bg-primary/[0.04]",
-        past && "md:opacity-70",
-        isOver && "bg-primary/5 md:border-primary md:bg-primary/10",
+        past && "opacity-70",
+        isOver && "border-primary bg-primary/5 md:border-primary md:bg-primary/10",
       )}
     >
-      <header className="flex items-start justify-between gap-1 px-1 pt-1">
+      {/* Handy: leerer Tag als schlanke Zeile */}
+      {empty && (
+        <div className="flex items-center justify-between gap-2 py-1 pr-1 pl-4 text-sm text-muted-foreground md:hidden">
+          <span className={cn(isToday && "font-medium text-primary")}>{label} · frei 🌿</span>
+          <Button variant="ghost" size="icon-sm" onClick={onAddEvent} aria-label={`Termin am ${fmtDay(day, "EEEE")} anlegen`}>
+            <Plus />
+          </Button>
+        </div>
+      )}
+
+      <header className={cn("flex items-start justify-between gap-1 md:px-1 md:pt-1", empty ? "max-md:hidden" : "max-md:pt-2.5 max-md:pr-2 max-md:pb-1 max-md:pl-4")}>
         <div className="min-w-0">
-          <div className={cn("truncate text-sm font-semibold", isToday && "text-primary")}>
-            {fmtDay(day, "EEEE")}
-            <span className="ml-1.5 font-normal text-muted-foreground md:hidden">{fmtDay(day, "d. MMMM")}</span>
+          <div className={cn("truncate text-base font-semibold md:text-sm", isToday && "text-primary")}>
+            <span className="md:hidden">{label}</span>
+            <span className="max-md:hidden">{fmtDay(day, "EEEE")}</span>
           </div>
-          <div className="truncate text-[11px] text-muted-foreground">
+          <div className="truncate text-xs text-muted-foreground md:text-[11px]">
+            <span className="md:hidden">{counts}</span>
             <span className="max-md:hidden">{fmtDay(day, "d.M.")}</span>
-            {planned > 0 && <span className="md:before:content-['_·_']">{fmtDuration(planned)} geplant</span>}
+            {planned > 0 && <span className="before:content-['_·_']">{fmtDuration(planned)} geplant</span>}
           </div>
         </div>
-        <Button variant="ghost" size="icon-sm" className="-mr-1 shrink-0" onClick={onAddEvent} aria-label={`Termin am ${fmtDay(day, "EEEE")} anlegen`}>
+        <Button variant="ghost" size="icon-sm" className="shrink-0 md:-mr-1" onClick={onAddEvent} aria-label={`Termin am ${fmtDay(day, "EEEE")} anlegen`}>
           <CalendarPlus />
         </Button>
       </header>
 
-      <div className="flex flex-col gap-1.5">
-        {events.map((e) => (
-          <EventChip key={e.id} event={e} onClick={() => onOpenEvent(e)} past={past} />
-        ))}
-      </div>
+      {allDay.length > 0 && (
+        <div className="flex flex-col gap-1 px-3 pb-1 md:px-0 md:pb-0">
+          {allDay.map((e) => (
+            <EventChip key={e.id} event={e} onClick={() => onOpenEvent(e)} past={past} />
+          ))}
+        </div>
+      )}
+      {timed.length > 0 && (
+        <div className="flex flex-col gap-0.5 px-1 md:gap-1.5 md:px-0">
+          {timed.map((e) => (
+            <EventChip key={e.id} event={e} onClick={() => onOpenEvent(e)} past={past} />
+          ))}
+        </div>
+      )}
 
-      <div className="flex min-h-24 flex-1 flex-col gap-1.5">
+      {todos.length > 0 && (
+        <div className="mx-4 mt-1.5 border-t border-dashed pt-2 pb-0.5 text-[11px] font-bold tracking-wider text-muted-foreground/80 uppercase md:hidden">
+          To-dos
+        </div>
+      )}
+      <div className={cn("flex flex-col md:min-h-24 md:flex-1 md:gap-1.5", empty && "max-md:hidden")}>
         {todos.map((t) => (
           <DraggableTodo
             key={t.id}
@@ -402,9 +492,10 @@ function DayColumn({
             today={today}
             isActive={activeId === t.id}
             onOpen={() => onOpenTodo(t)}
+            row
           />
         ))}
-        {todos.length === 0 && events.length === 0 && (
+        {empty && (
           <div
             className={cn(
               "grid flex-1 place-items-center rounded-xl border border-dashed p-4 text-center text-xs text-muted-foreground",
@@ -426,6 +517,7 @@ function DraggableTodo({
   isActive,
   onOpen,
   showMeta = false,
+  row = false,
 }: {
   todo: Todo;
   category?: Category;
@@ -433,6 +525,7 @@ function DraggableTodo({
   isActive: boolean;
   onOpen: () => void;
   showMeta?: boolean;
+  row?: boolean;
 }) {
   const { attributes, listeners, setNodeRef } = useDraggable({ id: `todo:${todo.id}` });
   return (
@@ -450,7 +543,8 @@ function DraggableTodo({
         today={today}
         dragging={isActive}
         compact={!showMeta}
-        className="py-2"
+        row={row}
+        className={cn("py-2", row && "max-md:py-1.5 max-md:pl-4")}
         onToggle={(d, o) => toggleDone(todo.id, d, o)}
         onOpen={onOpen}
       />

@@ -99,6 +99,7 @@ async function swipe(page, el, dx, dy = 0, { hold = 0, steps = 8, stepMs = 12 } 
     ok((await m.getByRole('button', { name: 'Neues To-do' }).count()) === 0, 'kein zweiter Plus-Knopf mehr');
     ok((await m.getByText('Später').count()) > 0 && (await m.getByText('Backlog').count()) === 0, '„Später“ statt „Backlog“');
     const all = await m.getByTestId('todo-card').count();
+    await m.getByRole('button', { name: 'Suchen und filtern' }).click();
     await m.getByPlaceholder('Suchen …').fill('keller');
     await m.waitForTimeout(200);
     ok((await m.getByTestId('todo-card').count()) === 1, 'Suche „keller“ → 1 Treffer (Groß/klein egal)');
@@ -110,6 +111,7 @@ async function swipe(page, el, dx, dy = 0, { hold = 0, steps = 8, stepMs = 12 } 
     await m.getByRole('button', { name: 'Arbeit', exact: true }).click();
     await m.waitForTimeout(200);
     ok((await m.getByTestId('todo-card').count()) === all, 'Filter wieder aus → alle');
+    await m.getByRole('button', { name: /^Später/ }).click();
 
     const col = (s) => m.locator(`[data-testid=column-${s}] [data-testid=todo-card]`);
     const doneBefore = await col('done').count();
@@ -291,7 +293,7 @@ async function swipe(page, el, dx, dy = 0, { hold = 0, steps = 8, stepMs = 12 } 
 
     const c = await phoneCtx(); const m = await c.newPage(); watch(m);
     await m.goto(BASE + '/todos');
-    await m.getByRole('button', { name: 'Suchen' }).click();
+    await m.getByRole('button', { name: 'Suchen', exact: true }).click();
     const mbox = m.getByRole('combobox', { name: 'Suchen' });
     ok(await visible(mbox), 'Handy: Lupe öffnet die Suche');
     await c.close();
@@ -313,6 +315,7 @@ async function swipe(page, el, dx, dy = 0, { hold = 0, steps = 8, stepMs = 12 } 
     ok((await db()).find((x) => x.title === title).status === 'done', 'Heute: schräger Daumen-Wisch erledigt');
 
     await m.goto(BASE + '/todos'); await m.waitForSelector('[data-testid=todo-card]');
+    await m.getByRole('button', { name: /^Später/ }).click();
     const col = (s) => m.locator(`[data-testid=column-backlog] [data-testid=todo-card]`);
     const card = col().first();
     const t2 = (await card.innerText()).split('\n')[0];
@@ -326,6 +329,52 @@ async function swipe(page, el, dx, dy = 0, { hold = 0, steps = 8, stepMs = 12 } 
     await swipe(m, col().first(), -75, 0, { steps: 3, stepMs: 10 });
     const tomorrow = await m.evaluate(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna' }).format(new Date(Date.now() + 864e5)));
     ok((await db()).find((x) => x.title === t4).plannedDate === tomorrow, 'schneller kurzer Schwung nach links → morgen');
+    await c.close();
+  }
+
+  if (run('agenda')) {
+    console.log('Woche als Agenda (Handy)');
+    const c = await phoneCtx(); const m = await c.newPage(); watch(m);
+    await m.goto(BASE + '/woche'); await m.waitForSelector('[data-testid=tray]');
+    const today = await m.evaluate(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna' }).format(new Date()));
+    const boxes = await m.locator('[data-testid^=day-]').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.left), y: r.top, day: e.dataset.day }; }));
+    ok(boxes.length === 7 && boxes.every((b, i) => b.x === boxes[0].x && (i === 0 || b.y > boxes[i - 1].y)), 'alle 7 Tage untereinander');
+    ok(await m.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'kein seitliches Scrollen');
+    ok(await visible(m.getByTestId('week-legend')), 'Legende Termin · iPhone-Kalender · To-do');
+    if (boxes.some((b) => b.day === today)) {
+      ok((await m.getByTestId(`chip-${today}`).getByTestId('load-bar').count()) > 0, 'Tageskästchen zeigt Auslastungs-Balken');
+      const row = m.getByTestId(`day-${today}`).getByTestId('event-chip').filter({ hasText: 'Team-Daily' });
+      const rt = await row.innerText().catch(() => '');
+      ok(/^09:00\s*\n/.test(rt.trim()), 'Termin-Zeile beginnt mit der Uhrzeit: ' + rt.replace(/\n/g, ' '));
+      ok(await visible(m.getByTestId(`day-${today}`).getByText('To-dos', { exact: true })), 'Trenner „To-dos“ im Tag');
+    }
+    const empty = m.locator('[data-testid^=day-][data-empty]');
+    if (await empty.count()) ok(/frei/.test(await empty.first().innerText()), 'leerer Tag: „frei“');
+    const last = boxes[6].day;
+    await m.getByTestId(`chip-${last}`).click(); await m.waitForTimeout(700);
+    const top = await m.getByTestId(`day-${last}`).evaluate((e) => e.getBoundingClientRect().top);
+    ok(top >= 0 && top < 400, `Tippen auf Sonntag springt zum Tag (top ${Math.round(top)})`);
+    await c.close();
+  }
+
+  if (run('liste')) {
+    console.log('To-dos als Liste (Handy)');
+    const c = await phoneCtx(); const m = await c.newPage(); watch(m);
+    await m.goto(BASE + '/todos'); await m.waitForSelector('[data-testid=todo-card]');
+    const pos = async (s) => m.getByTestId(`column-${s}`).evaluate((e) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.left), y: r.top + window.scrollY }; });
+    const [pt, pw, pb, pd] = [await pos('today'), await pos('week'), await pos('backlog'), await pos('done')];
+    ok(pt.y < pw.y && pw.y < pb.y && pb.y < pd.y && [pw, pb, pd].every((p) => p.x === pt.x), 'Heute · Diese Woche · Später · Erledigt untereinander');
+    ok(await m.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'kein seitliches Scrollen');
+    const cards = (s) => m.locator(`[data-testid=column-${s}] [data-testid=todo-card]`);
+    ok(await visible(cards('today').first()) && await visible(cards('week').first()), 'Heute und Diese Woche offen');
+    ok(!(await cards('backlog').first().isVisible()) && !(await cards('done').first().isVisible().catch(() => false)), 'Später und Erledigt zugeklappt');
+    await m.getByRole('button', { name: /^Später/ }).click();
+    ok(await visible(cards('backlog').first()), 'Später aufklappbar');
+    ok(!(await m.getByPlaceholder('Suchen …').isVisible()), 'Suchfeld versteckt bis zum Antippen');
+    await m.getByRole('button', { name: 'Suchen und filtern' }).click();
+    ok(await visible(m.getByPlaceholder('Suchen …')), 'Suchen-Knopf zeigt Suche und Filter');
+    const chips = await cards('today').filter({ hasText: 'Quartalsbericht' }).getByTestId('meta-chip').allInnerTexts();
+    ok(chips.some((t) => /Hoch/.test(t)) && chips.some((t) => /fällig/.test(t)), 'Kärtchen zeigen Chips: ' + chips.join(' | '));
     await c.close();
   }
 
