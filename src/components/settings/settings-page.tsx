@@ -12,7 +12,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { todayStr } from "@/lib/date";
 import { useAuth } from "@/components/auth/auth-gate";
 import { signOut, syncNow } from "@/lib/auth";
-import { syncStatusStore, type SyncStatus } from "@/lib/data/cloud-source";
+import { MISSING_UPDATE, syncStatusStore, type SyncStatus } from "@/lib/data/cloud-source";
 import {
   clearAllData,
   deleteCategory,
@@ -211,7 +211,14 @@ function AccountCard({ email }: { email?: string }) {
                 : `Alles synchronisiert${last ? ` (zuletzt ${last} Uhr)` : ""}`}
           </span>
         </div>
-        {s.error && <p className="text-xs text-destructive">Letzter Fehler: {s.error}</p>}
+        {s.error === MISSING_UPDATE ? (
+          <p role="alert" className="rounded-lg bg-warning/15 px-3 py-2 text-sm">
+            <strong>Datenbank-Update fehlt.</strong> Bitte in Supabase im SQL-Editor die Datei{" "}
+            <code>supabase/migration-002.sql</code> ausführen. Bis dahin warten neue Änderungen auf diesem Gerät.
+          </p>
+        ) : (
+          s.error && <p className="text-xs text-destructive">Letzter Fehler: {s.error}</p>
+        )}
         <div className="grid gap-2 sm:grid-cols-2">
           <Button variant="outline" onClick={() => void syncNow().then(() => toast.success("Synchronisiert"))} disabled={s.syncing}>
             <RefreshCw className={s.syncing ? "animate-spin" : undefined} /> Jetzt synchronisieren

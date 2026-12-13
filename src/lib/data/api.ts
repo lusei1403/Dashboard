@@ -6,6 +6,7 @@ import { addDaysStr, todayStr, tomorrowStr, type DayStr, type TimeStr } from "@/
 import { getCached, registerFetcher, revalidate, revalidateAll, updateCached } from "./cache";
 import { getSource } from "./active-source";
 import { normalizeTodo, patchForStatus, statusForPlannedDate } from "./rules";
+import { nextOccurrence } from "@/lib/recurrence";
 import { createSampleDatabase, DB_VERSION, newId } from "./seed";
 import type {
   CalendarEvent,
@@ -108,6 +109,8 @@ export async function createTodo(input: TodoInput): Promise<Todo> {
     status: input.status ?? "backlog",
     plannedDate: input.plannedDate,
     scheduledTime: input.scheduledTime,
+    recurrence: input.recurrence,
+    subtasks: input.subtasks,
     order: 0,
     createdAt: new Date().toISOString(),
   };
@@ -138,13 +141,62 @@ export async function setTodoDone(id: ID, done: boolean): Promise<void> {
   if (!t) return;
   const today = todayStr();
   if (done) {
-    await applyTodoPatches([{ id, patch: { ...patchForStatus(t, "done", today), order: nextOrder("done", true) } }]);
+    const next = t.recurrence && t.recurrence !== "none" ? followUp(t, today) : undefined;
+    if (next) {
+      updateCached<Todo[]>("todos", (prev) => [...prev, next]);
+      await (await src()).insertTodo(next);
+    }
+    await applyTodoPatches([
+      { id, patch: { ...patchForStatus(t, "done", today), order: nextOrder("done", true), nextId: next?.id } },
+    ]);
   } else {
+    // Rückgängig: das beim Erledigen erzeugte Folge-Exemplar wieder entfernen (falls noch offen)
+    const next = t.nextId ? cachedTodos().find((x) => x.id === t.nextId && x.status !== "done") : undefined;
+    if (next) await deleteTodo(next.id);
     const back = statusForPlannedDate(t.plannedDate, "week", today);
     await applyTodoPatches([
-      { id, patch: { ...patchForStatus(t, back, today), status: back, completedAt: undefined, order: nextOrder(back, true) } },
+      {
+        id,
+        patch: { ...patchForStatus(t, back, today), status: back, completedAt: undefined, order: nextOrder(back, true), nextId: undefined },
+      },
     ]);
   }
+}
+
+/** Nächstes Exemplar eines wiederkehrenden To-dos. */
+function followUp(t: Todo, today: DayStr): Todo {
+  const rule = t.recurrence as Exclude<NonNullable<Todo["recurrence"]>, "none">;
+  const from = t.plannedDate ?? today;
+  const next: Todo = {
+    ...t,
+    id: newId("todo"),
+    status: "backlog",
+    plannedDate: nextOccurrence(from, rule),
+    scheduledTime: t.scheduledTime,
+    completedAt: undefined,
+    nextId: undefined,
+    focusMin: 0,
+    subtasks: t.subtasks?.map((sub) => ({ ...sub, id: newId("sub"), done: false })),
+    createdAt: new Date().toISOString(),
+  };
+  const n = normalizeTodo(next, today);
+  n.order = nextOrder(n.status, false);
+  return n;
+}
+
+/** Unteraufgabe abhaken / wieder öffnen. */
+export async function toggleSubtask(todoId: ID, subId: ID): Promise<void> {
+  const t = cachedTodos().find((x) => x.id === todoId);
+  if (!t?.subtasks) return;
+  const subtasks = t.subtasks.map((sub) => (sub.id === subId ? { ...sub, done: !sub.done } : sub));
+  await applyTodoPatches([{ id: todoId, patch: { subtasks } }]);
+}
+
+/** Mit dem Fokus-Timer gearbeitete Minuten gutschreiben. */
+export async function addFocusMinutes(todoId: ID, min: number): Promise<void> {
+  const t = cachedTodos().find((x) => x.id === todoId);
+  if (!t || !(min > 0)) return;
+  await applyTodoPatches([{ id: todoId, patch: { focusMin: (t.focusMin ?? 0) + Math.round(min) } }]);
 }
 
 /**

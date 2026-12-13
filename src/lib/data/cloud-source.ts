@@ -108,6 +108,9 @@ export const syncStatusStore = {
   },
 };
 
+/** Fehlertext, wenn supabase/migration-002.sql noch nicht ausgeführt wurde. */
+export const MISSING_UPDATE = "Datenbank-Update fehlt";
+
 // ---------- Cloud-Datenquelle ----------
 
 export interface CloudSource extends DataSource {
@@ -165,14 +168,19 @@ export function createCloudSource(
     return statusCode === 0 || statusCode === 401 || statusCode === 408 || statusCode === 429 || statusCode >= 500;
   }
 
-  async function send(op: Op): Promise<{ ok: boolean; status: number; message?: string }> {
+  /** Spalte fehlt in der Datenbank (Update 002 noch nicht ausgeführt)? */
+  function isMissingColumn(r: { code?: string; message?: string }) {
+    return r.code === "PGRST204" || r.code === "42703" || /column .* (does not exist|of .* in the schema cache)/i.test(r.message ?? "");
+  }
+
+  async function send(op: Op): Promise<{ ok: boolean; status: number; message?: string; code?: string }> {
     const q = sb.from(op.table);
     if (op.kind === "upsert") {
       if (!op.items.length) return { ok: true, status: 200 };
       const rows = op.items.map((i) => toRow(op.table, i, userId));
       const onConflict = op.table === "health_entries" ? "user_id,date" : "user_id,id";
       const { error, status: s } = await q.upsert(rows, { onConflict });
-      return { ok: !error, status: s, message: error?.message };
+      return { ok: !error, status: s, message: error?.message, code: error?.code };
     }
     if (op.kind === "delete") {
       const { error, status: s } = await q.delete().eq("user_id", userId).eq(KEY_FIELD[op.table], op.key);
@@ -188,7 +196,7 @@ export function createCloudSource(
     flushing = (async () => {
       networkFailed = false;
       while (outbox.length && !forgotten) {
-        let res: { ok: boolean; status: number; message?: string };
+        let res: { ok: boolean; status: number; message?: string; code?: string };
         try {
           res = await send(outbox[0]);
         } catch (e) {
@@ -199,13 +207,18 @@ export function createCloudSource(
           setStatus({ online: res.status !== 0 ? status.online : false });
           break; // später erneut versuchen
         }
+        if (!res.ok && isMissingColumn(res)) {
+          // Nicht verwerfen: nach dem Datenbank-Update wird es hochgeladen
+          setStatus({ error: MISSING_UPDATE });
+          break;
+        }
         if (!res.ok) {
           console.error("Änderung von Supabase abgelehnt", res.message, outbox[0]);
           setStatus({ error: res.message });
         }
         outbox = outbox.slice(1);
         persist();
-        if (res.ok) setStatus({ online: true });
+        if (res.ok) setStatus({ online: true, ...(status.error === MISSING_UPDATE && { error: undefined }) });
       }
     })().finally(() => {
       flushing = null;

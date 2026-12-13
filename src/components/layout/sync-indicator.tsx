@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { CloudOff, RefreshCw } from "lucide-react";
-import { syncStatusStore } from "@/lib/data/cloud-source";
+import { MISSING_UPDATE, syncStatusStore } from "@/lib/data/cloud-source";
 import { isCloudConfigured } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -13,7 +13,9 @@ const SERVER = { pending: 0, syncing: false, online: true };
 export function SyncIndicator({ className }: { className?: string }) {
   const s = useSyncExternalStore(syncStatusStore.subscribe, syncStatusStore.get, () => SERVER);
   if (!isCloudConfigured || (s.online && s.pending === 0)) return null;
-  const label = !s.online
+  const label = s.error === MISSING_UPDATE
+    ? "Datenbank-Update fehlt – siehe Einstellungen"
+    : !s.online
     ? s.pending
       ? `Offline – ${s.pending} Änderung${s.pending === 1 ? "" : "en"} warten`
       : "Offline"
