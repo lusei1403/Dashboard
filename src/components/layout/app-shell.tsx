@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { FocusPill } from "@/components/focus/focus-pill";
+import { CommandPalette, SearchButton } from "@/components/search/command-palette";
 import { cn } from "@/lib/utils";
 import { isActive, NAV_ITEMS, SETTINGS_ITEM, type NavItem } from "./nav-items";
 import { ThemeToggle } from "./theme-toggle";
@@ -36,6 +37,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <img src="/icon.svg" alt="" className="size-7 rounded-lg" />
           <span className="font-semibold tracking-tight">Mein Dashboard</span>
         </div>
+        <SearchButton withLabel className="mb-3" />
         <nav aria-label="Seitennavigation" className="flex flex-1 flex-col gap-1">
           {NAV_ITEMS.map((item) => (
             <SidebarLink key={item.href} item={item} active={isActive(pathname, item)} />
@@ -51,6 +53,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {children}
         <FocusPill />
       </main>
+      <CommandPalette />
 
       {/* Untere Navigationsleiste (Handy) */}
       <nav

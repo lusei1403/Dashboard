@@ -6,6 +6,7 @@ let failed = 0;
 const ok = (cond, msg) => { console.log((cond ? '  ✓ ' : '  ✗ ') + msg); if (!cond) failed++; };
 const only = (process.env.ONLY || '').split(',').filter(Boolean);
 const run = (name) => !only.length || only.includes(name);
+const hidden = (loc, ms = 3000) => loc.waitFor({ state: 'hidden', timeout: ms }).then(() => true, () => false);
 const visible = (loc, ms = 5000) => loc.waitFor({ state: 'visible', timeout: ms }).then(() => true, () => false);
 
 async function swipe(page, el, dx, dy = 0) {
@@ -242,6 +243,56 @@ async function swipe(page, el, dx, dy = 0) {
     ok(await visible(m.getByTestId('week-chart').locator('.recharts-bar-rectangle').first()), 'Balken pro Tag');
     await m.getByRole('button', { name: 'Vorherige Woche' }).click();
     ok(await visible(m.getByRole('button', { name: 'Diese Woche' })), 'Vorwoche wählbar, „Diese Woche“ führt zurück');
+    await c.close();
+  }
+
+  if (run('suche')) {
+    console.log('Schnellsuche');
+    const d = await deskCtx(); const p = await d.newPage(); watch(p);
+    await p.goto(BASE + '/'); await p.getByTestId('top-todos').waitFor();
+    await p.keyboard.press('Control+k');
+    const box = p.getByRole('combobox', { name: 'Suchen' });
+    ok(await visible(box), 'Strg+K öffnet die Suche');
+    await box.fill('steuer');
+    const opt = p.getByRole('option', { name: /Steuerunterlagen sortieren/ });
+    ok(await visible(opt), 'Treffer „Steuerunterlagen sortieren“');
+    ok((await p.getByRole('option').first().getAttribute('aria-selected')) === 'true', 'erster Treffer vorausgewählt');
+    await box.press('Enter');
+    ok(await visible(p.getByRole('dialog', { name: 'To-do bearbeiten' })), 'Enter öffnet den To-do-Dialog');
+    ok((await p.getByRole('dialog').getByLabel('Titel').inputValue()) === 'Steuerunterlagen sortieren', 'richtiges To-do');
+    await p.keyboard.press('Escape');
+    await p.getByRole('dialog').waitFor({ state: 'hidden' });
+
+    await p.keyboard.press('Control+k');
+    await box.fill('woche');
+    ok(await visible(p.getByRole('option', { name: /Seite: Woche/ })), 'Seiten werden gefunden');
+    await box.press('ArrowDown'); await box.press('ArrowUp');
+    await box.fill('Test X');
+    ok(await visible(p.getByRole('option', { name: 'Neues To-do: Test X' })), 'Aktion „Neues To-do: Test X“');
+    await box.press('Enter');
+    await p.waitForTimeout(400);
+    const t = await p.evaluate(() => JSON.parse(localStorage.getItem('dashboard.db.v1')).todos.find((x) => x.title === 'Test X'));
+    ok(t && t.status === 'today', 'Enter legt „Test X“ für heute an');
+    ok(await hidden(box), 'Suche danach geschlossen');
+
+    await p.keyboard.press('Control+k');
+    await box.fill('workshop');
+    await p.getByRole('option', { name: /Workshop Produktplanung/ }).click();
+    await p.waitForURL('**/woche?tag=*');
+    const tag = new URL(p.url()).searchParams.get('tag');
+    ok(await visible(p.getByText('Workshop Produktplanung').first()), `Termin-Treffer springt zur Woche (${tag})`);
+
+    await p.keyboard.press('Meta+k');
+    ok(await visible(box), '⌘K öffnet ebenfalls');
+    await p.keyboard.press('Escape');
+    ok(await hidden(box), 'Esc schließt');
+    await d.close();
+
+    const c = await phoneCtx(); const m = await c.newPage(); watch(m);
+    await m.goto(BASE + '/todos');
+    await m.getByRole('button', { name: 'Suchen' }).click();
+    const mbox = m.getByRole('combobox', { name: 'Suchen' });
+    ok(await visible(mbox), 'Handy: Lupe öffnet die Suche');
     await c.close();
   }
 

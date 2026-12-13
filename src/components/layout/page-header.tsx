@@ -1,6 +1,7 @@
 import { cn } from "@/lib/utils";
 import { SyncIndicator } from "./sync-indicator";
 import { ProfileMenu } from "./profile-menu";
+import { SearchButton } from "@/components/search/command-palette";
 
 export function PageHeader({
   title,
@@ -22,6 +23,7 @@ export function PageHeader({
       <div className="flex shrink-0 items-center gap-1">
         <SyncIndicator />
         {actions}
+        <SearchButton className="md:hidden" />
         <ProfileMenu className="ml-1 md:hidden" />
       </div>
     </header>

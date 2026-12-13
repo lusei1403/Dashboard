@@ -14,6 +14,7 @@ import {
 } from "@dnd-kit/core";
 import { CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, Inbox } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
+import { takeWeekGoto, WEEK_GOTO_EVENT } from "@/components/search/command-palette";
 import { Button } from "@/components/ui/button";
 import { AUTO_SCROLL, haptic, useDndSensors } from "@/components/dnd/sensors";
 import { EventChip } from "@/components/events/event-chip";
@@ -21,7 +22,7 @@ import { EventDialog } from "@/components/events/event-dialog";
 import { TodoCard } from "@/components/todo/todo-card";
 import { TodoDialog } from "@/components/todo/todo-dialog";
 import { useToday } from "@/hooks/use-today";
-import { addDaysStr, fmtDay, fmtDuration, weekDays } from "@/lib/date";
+import { addDaysStr, fmtDay, fmtDuration, isValidDay, weekDays } from "@/lib/date";
 import {
   byImportance,
   planTodo,
@@ -52,12 +53,27 @@ export function WeekView() {
   const categories = useCategoryList();
   const sensors = useDndSensors();
 
-  const [anchor, setAnchor] = useState(today);
+  // ?tag=JJJJ-MM-TT (z. B. aus der Suche) springt direkt zu diesem Tag
+  const [anchor, setAnchor] = useState(() => {
+    const d = takeWeekGoto() ?? new URLSearchParams(window.location.search).get("tag");
+    return isValidDay(d) ? d : today;
+  });
   const days = useMemo(() => weekDays(anchor), [anchor]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [editing, setEditing] = useState<Todo | null>(null);
   const [eventDialog, setEventDialog] = useState<{ event?: CalendarEvent; date: string } | null>(null);
-  const [selectedDay, setSelectedDay] = useState(today);
+  const [selectedDay, setSelectedDay] = useState(anchor);
+  useEffect(() => {
+    const go = (e: Event) => {
+      const d = (e as CustomEvent<string>).detail;
+      if (!isValidDay(d)) return;
+      takeWeekGoto();
+      setAnchor(d);
+      setSelectedDay(d);
+    };
+    window.addEventListener(WEEK_GOTO_EVENT, go);
+    return () => window.removeEventListener(WEEK_GOTO_EVENT, go);
+  }, []);
   const [showBacklog, setShowBacklog] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
 
