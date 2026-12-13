@@ -221,6 +221,30 @@ async function swipe(page, el, dx, dy = 0) {
     await c.close();
   }
 
+  if (run('rueckblick')) {
+    console.log('Wochenrückblick');
+    const c = await phoneCtx(); const m = await c.newPage(); watch(m);
+    await m.goto(BASE + '/rueckblick');
+    const done = m.getByTestId('week-done');
+    await done.waitFor();
+    const expected = await m.evaluate(() => {
+      const f = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna' }).format(d);
+      const today = f(new Date());
+      const dow = (new Date(today + 'T12:00:00Z').getUTCDay() + 6) % 7;
+      const start = f(new Date(Date.parse(today + 'T12:00:00Z') - dow * 864e5));
+      const end = f(new Date(Date.parse(start + 'T12:00:00Z') + 6 * 864e5));
+      return JSON.parse(localStorage.getItem('dashboard.db.v1')).todos
+        .filter((t) => t.status === 'done' && t.completedAt && f(new Date(t.completedAt)) >= start && f(new Date(t.completedAt)) <= end).length;
+    });
+    const shown = Number((await done.innerText()).match(/\d+/)[0]);
+    ok(shown === expected && expected > 0, `Erledigt diese Woche: ${shown} (erwartet ${expected})`);
+    for (const id of ['week-focus', 'week-sleep', 'week-steps']) ok(await visible(m.getByTestId(id)), id + ' sichtbar');
+    ok(await visible(m.getByTestId('week-chart').locator('.recharts-bar-rectangle').first()), 'Balken pro Tag');
+    await m.getByRole('button', { name: 'Vorherige Woche' }).click();
+    ok(await visible(m.getByRole('button', { name: 'Diese Woche' })), 'Vorwoche wählbar, „Diese Woche“ führt zurück');
+    await c.close();
+  }
+
   console.log(errors.length ? 'Konsolenfehler:\n' + errors.join('\n') : 'Keine Konsolenfehler');
   if (errors.length) failed++;
   console.log(failed ? `\n${failed} TEST(S) FEHLGESCHLAGEN` : '\nALLE TESTS BESTANDEN');
