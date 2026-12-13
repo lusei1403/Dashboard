@@ -1,77 +1,125 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CalendarClock, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+/** Ab so viel Weg gilt das Wischen (bzw. ein Viertel der Kartenbreite, wenn das weniger ist). */
 const THRESHOLD = 80;
-/** Bis hierhin darf der Finger ruhen, sonst ist es Ziehen (Langdruck) statt Wischen */
-const HOLD_MS = 170;
+/** Ab so viel Bewegung wird entschieden: waagrecht = Wischen, senkrecht = Scrollen. */
+const SLOP = 8;
+/** Schneller Schwung: reicht schon ab 40 px, wenn der Finger schnell war (px pro ms). */
+const FLICK_MIN = 40;
+const FLICK_SPEED = 0.5;
+
+type Gesture = { x: number; y: number; id: number; lock?: "h" | "v"; lastX: number; lastT: number; v: number };
 
 /**
  * Wischen am Handy: nach rechts = onRight (erledigt), nach links = onLeft (morgen).
- * Nur Touch; senkrechtes Scrollen und Langdruck-Ziehen bleiben unberührt.
+ * Läuft über Touch-Ereignisse; sobald waagrecht erkannt, wird das Scrollen des
+ * Browsers für diese Geste unterdrückt (sonst bricht iOS sie ab).
+ * `suspended` (z. B. während Langdruck-Ziehen) schaltet das Wischen sofort ab.
  */
 export function Swipeable({
   children,
   onRight,
   onLeft,
   disabled,
+  suspended,
 }: {
   children: React.ReactNode;
   onRight?: (origin: { x: number; y: number }) => void;
   onLeft?: () => void;
   disabled?: boolean;
+  suspended?: boolean;
 }) {
   const [dx, setDx] = useState(0);
   const [animating, setAnimating] = useState(false);
-  const g = useRef<{ x: number; y: number; t: number; id: number; lock?: "h" | "v" } | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  const latest = useRef({ onRight, onLeft, suspended, dx: 0 });
+  useLayoutEffect(() => {
+    latest.current.onRight = onRight;
+    latest.current.onLeft = onLeft;
+    latest.current.suspended = suspended;
+  });
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || disabled) return;
+    let g: Gesture | null = null;
+    const move = (to: number) => {
+      latest.current.dx = to;
+      setDx(to);
+    };
+    const reset = () => {
+      g = null;
+      setAnimating(true);
+      move(0);
+    };
+
+    const onStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1 || latest.current.suspended) {
+        if (g) reset();
+        return;
+      }
+      const t = e.touches[0];
+      g = { x: t.clientX, y: t.clientY, id: t.identifier, lastX: t.clientX, lastT: e.timeStamp, v: 0 };
+      setAnimating(false);
+    };
+
+    const onMove = (e: TouchEvent) => {
+      if (!g) return;
+      if (latest.current.suspended) return reset(); // Langdruck-Ziehen hat übernommen
+      const t = Array.from(e.touches).find((x) => x.identifier === g!.id);
+      if (!t || g.lock === "v") return;
+      const mx = t.clientX - g.x;
+      const my = t.clientY - g.y;
+      if (!g.lock) {
+        if (Math.hypot(mx, my) < SLOP) return;
+        g.lock = Math.abs(mx) > Math.abs(my) ? "h" : "v";
+        if (g.lock === "v") return;
+      }
+      if (e.cancelable) e.preventDefault(); // Browser soll nicht scrollen/abbrechen
+      const dt = e.timeStamp - g.lastT;
+      if (dt > 0) g.v = 0.6 * g.v + 0.4 * ((t.clientX - g.lastX) / dt);
+      g.lastX = t.clientX;
+      g.lastT = e.timeStamp;
+      const { onRight: r, onLeft: l } = latest.current;
+      move((mx > 0 && r) || (mx < 0 && l) ? mx : mx / 4);
+    };
+
+    const onEnd = () => {
+      if (!g) return;
+      const s = g;
+      const d = latest.current.dx;
+      if (s.lock === "h" && !latest.current.suspended) {
+        const limit = Math.min(THRESHOLD, el.offsetWidth / 4 || THRESHOLD);
+        const flick = Math.abs(d) >= FLICK_MIN && Math.abs(s.v) >= FLICK_SPEED && Math.sign(s.v) === Math.sign(d);
+        const { onRight: r, onLeft: l } = latest.current;
+        if (d > 0 && r && (d > limit || flick)) {
+          const b = el.getBoundingClientRect();
+          r({ x: b.left + 24, y: b.top + b.height / 2 });
+        } else if (d < 0 && l && (-d > limit || flick)) l();
+      }
+      reset();
+    };
+
+    el.addEventListener("touchstart", onStart, { passive: true });
+    el.addEventListener("touchmove", onMove, { passive: false });
+    el.addEventListener("touchend", onEnd);
+    el.addEventListener("touchcancel", reset);
+    return () => {
+      el.removeEventListener("touchstart", onStart);
+      el.removeEventListener("touchmove", onMove);
+      el.removeEventListener("touchend", onEnd);
+      el.removeEventListener("touchcancel", reset);
+    };
+  }, [disabled]);
 
   if (disabled) return <>{children}</>;
 
-  const reset = () => {
-    g.current = null;
-    setAnimating(true);
-    setDx(0);
-  };
-
   return (
-    <div
-      className="relative touch-pan-y"
-      onPointerDown={(e) => {
-        if (e.pointerType !== "touch") return;
-        g.current = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
-        setAnimating(false);
-      }}
-      onPointerMove={(e) => {
-        const s = g.current;
-        if (!s || e.pointerId !== s.id || s.lock === "v") return;
-        const mx = e.clientX - s.x;
-        const my = e.clientY - s.y;
-        if (!s.lock) {
-          if (Math.abs(mx) > 10 && Math.abs(mx) > 1.5 * Math.abs(my) && performance.now() - s.t < HOLD_MS) {
-            s.lock = "h";
-            (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-          } else if (Math.abs(my) > 10 || performance.now() - s.t >= HOLD_MS) {
-            s.lock = "v";
-            return;
-          } else return;
-        }
-        const allowed = (mx > 0 && onRight) || (mx < 0 && onLeft) ? mx : mx / 4;
-        setDx(allowed);
-      }}
-      onPointerUp={(e) => {
-        const s = g.current;
-        if (s?.lock === "h") {
-          if (dx > THRESHOLD && onRight) {
-            const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-            onRight({ x: r.left + 24, y: r.top + r.height / 2 });
-          } else if (dx < -THRESHOLD && onLeft) onLeft();
-        }
-        reset();
-      }}
-      onPointerCancel={reset}
-    >
+    <div ref={ref} className="relative touch-pan-y">
       {dx !== 0 && (
         <div
           aria-hidden

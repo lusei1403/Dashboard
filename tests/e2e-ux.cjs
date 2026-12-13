@@ -9,13 +9,14 @@ const run = (name) => !only.length || only.includes(name);
 const hidden = (loc, ms = 3000) => loc.waitFor({ state: 'hidden', timeout: ms }).then(() => true, () => false);
 const visible = (loc, ms = 5000) => loc.waitFor({ state: 'visible', timeout: ms }).then(() => true, () => false);
 
-async function swipe(page, el, dx, dy = 0) {
+async function swipe(page, el, dx, dy = 0, { hold = 0, steps = 8, stepMs = 12 } = {}) {
   const cdp = await page.context().newCDPSession(page);
   const b = await el.boundingBox();
   const sx = b.x + b.width / 2, sy = b.y + Math.min(b.height / 2, 24);
   const t = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
   await t('touchStart', sx, sy);
-  for (let i = 1; i <= 8; i++) { await t('touchMove', sx + (dx * i) / 8, sy + (dy * i) / 8); await page.waitForTimeout(12); }
+  if (hold) { await t('touchMove', sx + 2, sy + 1); await page.waitForTimeout(hold); }
+  for (let i = 1; i <= steps; i++) { await t('touchMove', sx + (dx * i) / steps, sy + (dy * i) / steps); await page.waitForTimeout(stepMs); }
   await t('touchEnd');
   await page.waitForTimeout(500);
 }
@@ -293,6 +294,38 @@ async function swipe(page, el, dx, dy = 0) {
     await m.getByRole('button', { name: 'Suchen' }).click();
     const mbox = m.getByRole('combobox', { name: 'Suchen' });
     ok(await visible(mbox), 'Handy: Lupe öffnet die Suche');
+    await c.close();
+  }
+
+  if (run('wischen')) {
+    console.log('Wischen: auch langsam und schräg');
+    const c = await phoneCtx(); const m = await c.newPage(); watch(m);
+    const db = () => m.evaluate(() => JSON.parse(localStorage.getItem('dashboard.db.v1')).todos);
+    await m.goto(BASE + '/');
+    const top = () => m.getByTestId('top-todos').locator('div.group').first();
+    await top().waitFor();
+    let title = (await top().innerText()).split('\n')[0];
+    await swipe(m, top(), 170, 0, { hold: 250, steps: 20, stepMs: 25 });
+    ok((await db()).find((x) => x.title === title).status === 'done', `Heute: Finger kurz ruhen, dann wischen → „${title}“ erledigt`);
+    await m.getByRole('button', { name: 'Rückgängig' }).click(); await m.waitForTimeout(400);
+    title = (await top().innerText()).split('\n')[0];
+    await swipe(m, top(), 150, 110, { steps: 12, stepMs: 16 });
+    ok((await db()).find((x) => x.title === title).status === 'done', 'Heute: schräger Daumen-Wisch erledigt');
+
+    await m.goto(BASE + '/todos'); await m.waitForSelector('[data-testid=todo-card]');
+    const col = (s) => m.locator(`[data-testid=column-backlog] [data-testid=todo-card]`);
+    const card = col().first();
+    const t2 = (await card.innerText()).split('\n')[0];
+    await swipe(m, card, 150, 100, { steps: 12, stepMs: 16 });
+    ok((await db()).find((x) => x.title === t2).status === 'done', `Tafel: schräger Wisch → „${t2}“ erledigt`);
+    const t3 = (await col().first().innerText()).split('\n')[0];
+    await swipe(m, col().first(), 60, 0, { steps: 6, stepMs: 16 });
+    await m.waitForTimeout(300);
+    ok((await db()).find((x) => x.title === t3).status !== 'done', 'kurzer Wisch (zu wenig) ändert nichts');
+    const t4 = (await col().first().innerText()).split('\n')[0];
+    await swipe(m, col().first(), -75, 0, { steps: 3, stepMs: 10 });
+    const tomorrow = await m.evaluate(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna' }).format(new Date(Date.now() + 864e5)));
+    ok((await db()).find((x) => x.title === t4).plannedDate === tomorrow, 'schneller kurzer Schwung nach links → morgen');
     await c.close();
   }
 

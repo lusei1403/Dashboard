@@ -372,7 +372,7 @@ function SortableTodo({
   isActive: boolean;
   onOpen: () => void;
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: todo.id });
+  const { attributes, listeners, setNodeRef, transform, transition, active } = useSortable({ id: todo.id });
   return (
     <div
       ref={setNodeRef}
@@ -385,6 +385,7 @@ function SortableTodo({
     >
       <Swipeable
         disabled={todo.status === "done"}
+        suspended={!!active}
         onRight={(o) => completeWithUndo(todo, o)}
         onLeft={() => postponeWithUndo(todo)}
       >
