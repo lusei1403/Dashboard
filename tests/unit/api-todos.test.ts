@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { setSource } from "@/lib/data/active-source";
 import { revalidate } from "@/lib/data/cache";
 import { addFocusMinutes, setTodoDone, toggleSubtask } from "@/lib/data/api";
-import { todayStr } from "@/lib/date";
+import { addDaysStr, todayStr } from "@/lib/date";
 import { nextOccurrence } from "@/lib/recurrence";
 import type { Todo } from "@/lib/data/types";
 import { memSource } from "./mem-source";
@@ -40,6 +40,20 @@ describe("wiederkehrende To-dos", () => {
     expect(n.subtasks?.map((s) => s.done)).toEqual([false, false]);
     expect(n.subtasks?.map((s) => s.id)).not.toContain("s1");
     expect(n.focusMin).toBe(0);
+  });
+  it("Fälligkeit wandert mit (bleibt nicht in der Vergangenheit)", async () => {
+    mem = memSource([{ ...weekly, dueDate: addDaysStr(today, 1) }]);
+    setSource(mem);
+    await revalidate("todos");
+    await setTodoDone("w1", true);
+    expect(others()[0].dueDate).toBe(addDaysStr(today, 8));
+  });
+  it("zu spät erledigt → nächster Termin liegt in der Zukunft", async () => {
+    mem = memSource([{ ...weekly, recurrence: "daily", plannedDate: addDaysStr(today, -3), status: "today" }]);
+    setSource(mem);
+    await revalidate("todos");
+    await setTodoDone("w1", true);
+    expect(others()[0].plannedDate).toBe(addDaysStr(today, 1));
   });
   it("Rückgängig entfernt das Folge-To-do wieder", async () => {
     await setTodoDone("w1", true);

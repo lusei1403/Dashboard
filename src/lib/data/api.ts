@@ -2,7 +2,7 @@
  * Öffentliche Datenfunktionen der App. Die Oberfläche benutzt NUR diese
  * Funktionen (und die Hooks in hooks.ts) – nie direkt localStorage.
  */
-import { addDaysStr, todayStr, tomorrowStr, type DayStr, type TimeStr } from "@/lib/date";
+import { addDaysStr, diffDays, todayStr, tomorrowStr, type DayStr, type TimeStr } from "@/lib/date";
 import { getCached, registerFetcher, revalidate, revalidateAll, updateCached } from "./cache";
 import { getSource } from "./active-source";
 import { normalizeTodo, patchForStatus, statusForPlannedDate } from "./rules";
@@ -167,11 +167,14 @@ export async function setTodoDone(id: ID, done: boolean): Promise<void> {
 function followUp(t: Todo, today: DayStr): Todo {
   const rule = t.recurrence as Exclude<NonNullable<Todo["recurrence"]>, "none">;
   const from = t.plannedDate ?? today;
+  const plannedDate = nextOccurrence(from, rule);
   const next: Todo = {
     ...t,
     id: newId("todo"),
     status: "backlog",
-    plannedDate: nextOccurrence(from, rule),
+    plannedDate,
+    // Fälligkeit um denselben Abstand verschieben, sonst wäre die Kopie sofort überfällig
+    dueDate: t.dueDate ? addDaysStr(t.dueDate, diffDays(plannedDate, from)) : undefined,
     scheduledTime: t.scheduledTime,
     completedAt: undefined,
     nextId: undefined,
