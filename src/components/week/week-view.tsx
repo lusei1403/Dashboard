@@ -503,7 +503,7 @@ function Tray({
             className="mt-1 flex h-9 items-center gap-1 px-1 text-sm font-medium text-muted-foreground"
           >
             <ChevronDown className={cn("size-4 transition-transform", !showBacklog && "-rotate-90")} />
-            Backlog ({backlog.length})
+            Später ({backlog.length})
           </button>
           {showBacklog && (
             <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-1">

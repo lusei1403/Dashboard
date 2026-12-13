@@ -4,7 +4,7 @@
  */
 const VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? "dev";
 
-const PAGES = ["/", "/todos", "/woche", "/morgen", "/gesundheit", "/review", "/einstellungen"];
+const PAGES = ["/", "/todos", "/woche", "/morgen", "/gesundheit", "/review", "/rueckblick", "/einstellungen"];
 
 const script = `
 const VERSION = ${JSON.stringify(VERSION)};

@@ -189,9 +189,17 @@ async function touchDrag(page, from, to, opts = {}) {
   await m.goto(BASE + '/woche'); await m.waitForSelector('[data-testid=tray]');
   const wDays = await m.locator('[data-testid^=day-]').evaluateAll((els) => els.map((e) => e.dataset.day));
   const todayISO = await m.evaluate(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna' }).format(new Date()));
-  const dayItem = m.locator(`[data-testid=day-${todayISO}] [data-testid=week-todo]`).first();
+  // Samstag muss in der Zukunft liegen (sonst wandert das To-do zurück auf heute) → ggf. nächste Woche
+  let sat = wDays[5];
+  let dayItem = m.locator(`[data-testid=day-${todayISO}] [data-testid=week-todo]`).first();
+  if (sat <= todayISO) {
+    await m.getByRole('button', { name: 'Nächste Woche' }).click(); await m.waitForTimeout(300);
+    const next = await m.locator('[data-testid^=day-]').evaluateAll((els) => els.map((e) => e.dataset.day));
+    sat = next[5];
+    dayItem = m.locator(`[data-testid=day-${next[0]}] [data-testid=week-todo]`).first();
+  }
+  await dayItem.scrollIntoViewIfNeeded(); await m.waitForTimeout(200);
   const dt = (await dayItem.innerText()).split('\n')[0];
-  const sat = wDays[5];
   await touchDrag(m, dayItem, m.getByTestId(`chip-${sat}`));
   ok(await m.locator(`[data-testid=day-${sat}]`).getByText(dt).count() === 1, `„${dt}“ per Touch auf Samstag gezogen`);
 

@@ -1,8 +1,6 @@
-import Link from "next/link";
-import { Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SyncIndicator } from "./sync-indicator";
-import { ThemeToggle } from "./theme-toggle";
+import { ProfileMenu } from "./profile-menu";
 
 export function PageHeader({
   title,
@@ -24,16 +22,7 @@ export function PageHeader({
       <div className="flex shrink-0 items-center gap-1">
         <SyncIndicator />
         {actions}
-        <div className="flex items-center md:hidden">
-          <ThemeToggle />
-          <Link
-            href="/einstellungen"
-            aria-label="Einstellungen"
-            className="grid size-10 place-items-center rounded-lg text-muted-foreground hover:bg-accent"
-          >
-            <Settings className="size-[18px]" />
-          </Link>
-        </div>
+        <ProfileMenu className="ml-1 md:hidden" />
       </div>
     </header>
   );

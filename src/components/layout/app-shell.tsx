@@ -3,18 +3,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { NAV_ITEMS, SETTINGS_ITEM, type NavItem } from "./nav-items";
+import { isActive, NAV_ITEMS, SETTINGS_ITEM, type NavItem } from "./nav-items";
 import { ThemeToggle } from "./theme-toggle";
-
-function isActive(pathname: string, href: string) {
-  return href === "/" ? pathname === "/" : pathname.startsWith(href);
-}
 
 function SidebarLink({ item, active }: { item: NavItem; active: boolean }) {
   const Icon = item.icon;
   return (
     <Link
       href={item.href}
+      aria-current={active ? "page" : undefined}
       className={cn(
         "flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground",
         active && "bg-accent text-accent-foreground",
@@ -38,13 +35,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <img src="/icon.svg" alt="" className="size-7 rounded-lg" />
           <span className="font-semibold tracking-tight">Mein Dashboard</span>
         </div>
-        <nav className="flex flex-1 flex-col gap-1">
+        <nav aria-label="Seitennavigation" className="flex flex-1 flex-col gap-1">
           {NAV_ITEMS.map((item) => (
-            <SidebarLink key={item.href} item={item} active={isActive(pathname, item.href)} />
+            <SidebarLink key={item.href} item={item} active={isActive(pathname, item)} />
           ))}
         </nav>
         <div className="flex flex-col gap-1">
-          <SidebarLink item={SETTINGS_ITEM} active={isActive(pathname, SETTINGS_ITEM.href)} />
+          <SidebarLink item={SETTINGS_ITEM} active={isActive(pathname, SETTINGS_ITEM)} />
           <ThemeToggle className="justify-start px-3" withLabel />
         </div>
       </aside>
@@ -58,16 +55,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         aria-label="Hauptnavigation"
         className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/85 pb-safe backdrop-blur-lg md:hidden"
       >
-        <ul className="grid grid-cols-6">
+        <ul className="grid grid-cols-4">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
-            const active = isActive(pathname, item.href);
+            const active = isActive(pathname, item);
             return (
               <li key={item.href}>
                 <Link
                   href={item.href}
+                  aria-current={active ? "page" : undefined}
                   className={cn(
-                    "flex h-16 flex-col items-center justify-center gap-1 text-[10.5px] font-medium text-muted-foreground transition-colors",
+                    "flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors",
                     active && "text-primary",
                   )}
                 >
