@@ -11,15 +11,16 @@ Es läuft im Browser auf Handy und PC und lässt sich wie eine App auf dem Homes
 
 ## Was die App kann
 
-| Seite | Wozu |
+Unten (Handy) bzw. links (PC) gibt es 4 Bereiche:
+
+| Bereich | Wozu |
 |---|---|
-| **Start** | Heutige Termine, deine 3 wichtigsten To-dos für heute, Gesundheitswerte der letzten 7 Tage |
-| **To-dos** | Kanban-Board mit 4 Spalten: Backlog · Diese Woche · Heute · Erledigt |
-| **Woche** | Montag bis Sonntag mit Terminen und eingeplanten To-dos |
-| **Morgen** | Tagesplan 06:00–23:00 in 30-Minuten-Schritten |
+| **Heute** | Fortschritt des Tages mit Serie 🔥, nächster Termin mit Countdown, deine 3 wichtigsten To-dos, Gesundheit heute. Ab 17 Uhr: Karte „Tag abschließen“ |
+| **To-dos** | Tafel mit 4 Spalten: Später · Diese Woche · Heute · Erledigt. Suche und Filter nach Kategorie |
+| **Planen** | Umschalter oben: **Woche** (Mo–So mit Terminen), **Morgen** (Tagesplan 06–23 Uhr), **Rückblick** (deine Woche in Zahlen im Vergleich zur Vorwoche) |
 | **Gesundheit** | Tageswerte in wenigen Sekunden eintragen und Verlauf als Diagramme (7/30/90 Tage) |
-| **Review** | Abends: Unerledigtes mit einem Tipp auf morgen verschieben |
-| **Einstellungen** (Zahnrad) | Hell/Dunkel, Kategorien (Name + Farbe), Sicherung, Beispieldaten |
+
+Oben rechts: 🔍 **Suche** und dein **Profil-Menü** (Einstellungen, Hell/Dunkel).
 
 ### Bedienung in Kürze
 
@@ -28,11 +29,21 @@ Es läuft im Browser auf Handy und PC und lässt sich wie eine App auf dem Homes
   - **Handy:** Karte **kurz gedrückt halten**, bis sie sich anhebt, dann ziehen. Normales Wischen scrollt wie gewohnt.
   - **Handy, To-do-Board:** Eine Karte auf einen der vier Spalten-Knöpfe oben ziehen (z. B. „Heute“).
   - **Handy, Woche:** Eine Karte auf einen Wochentag oben ziehen (Mo–So).
+- **Wischen (Handy):** Karte nach **rechts** wischen = erledigt (mit Konfetti 🎉), nach **links** = auf morgen.
+  Danach erscheint kurz **„Rückgängig“**.
+- **Suche:** 🔍 oben rechts oder am PC **Strg+K** (Mac: **⌘K**). Findet To-dos, Termine und Seiten.
+  Gibt es nichts, legt Enter ein neues To-do für heute an.
+- **Wiederkehrende To-dos:** Im To-do bei **„Wiederholen“** täglich, werktags, wöchentlich oder monatlich wählen.
+  Beim Erledigen erscheint automatisch das nächste.
+- **Checkliste:** Im To-do unter **„Checkliste“** Unteraufgaben eintippen (Enter). Die Karte zeigt z. B. „1/3“.
+- **Fokus-Timer:** ▶ neben einem To-do (Heute) oder **„Fokus starten“** im To-do. 25 Minuten laufen unten mit;
+  Pause und Stopp jederzeit. Die Zeit wird beim To-do gespeichert.
 - **Schnell hinzufügen:** Eine Zeile tippen und Enter drücken. Optionale Kürzel:
   - `#arbeit` → Kategorie
   - `!1` / `!2` / `!3` → Priorität hoch / mittel / niedrig
   - `30m`, `1h`, `1,5h` → geschätzte Dauer
   - `@heute`, `@morgen`, `@fr` → Tag einplanen
+  - `*täglich`, `*werktags`, `*wöchentlich`, `*monatlich` → wiederholen
 
   Beispiel: `Steuer machen #privat !1 1h @fr`
 - **Bearbeiten:** Auf den Titel eines To-dos oder Termins tippen.
@@ -69,6 +80,8 @@ Die installierte App zeigt dann unten den Hinweis **„Neue Version verfügbar �
   Unter **Einstellungen → Konto** siehst du den Stand und kannst **Jetzt synchronisieren** tippen.
 - **Ohne Internet** erscheint oben ein kleines Wolken-Symbol mit der Zahl der wartenden Änderungen.
 - **Abmelden** (Einstellungen → Konto) löscht die Kopie auf diesem Gerät. In der Datenbank bleibt alles erhalten.
+- **„Datenbank-Update fehlt“?** Dann wurde ein neues Update noch nicht eingespielt: Supabase öffnen → **SQL Editor** →
+  Inhalt von `supabase/migration-002.sql` einfügen → **Run**. Deine Änderungen warten so lange sicher auf dem Gerät.
 - **Passwort vergessen?** Supabase öffnen → *Authentication → Users* → beim Benutzer auf **⋯ → Reset password**
   bzw. ein neues Passwort setzen.
 
@@ -135,4 +148,7 @@ npm run build && PORT=3100 npm start &   node tests/e2e.cjs
 node tests/mock-supabase.cjs &
 NEXT_PUBLIC_SUPABASE_URL=http://localhost:54321 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=test npm run build
 PORT=3100 npm start &   node tests/cloud-e2e.cjs
+# Unit-Tests und neue Funktionen (lokaler Build auf Port 3100)
+npm test
+node tests/e2e-ux.cjs        # oder z. B. ONLY=focus,suche node tests/e2e-ux.cjs
 ```
