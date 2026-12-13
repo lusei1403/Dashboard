@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { FocusPill } from "@/components/focus/focus-pill";
 import { cn } from "@/lib/utils";
 import { isActive, NAV_ITEMS, SETTINGS_ITEM, type NavItem } from "./nav-items";
 import { ThemeToggle } from "./theme-toggle";
@@ -48,6 +49,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <main className="min-w-0 flex-1 pt-safe pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">
         {children}
+        <FocusPill />
       </main>
 
       {/* Untere Navigationsleiste (Handy) */}

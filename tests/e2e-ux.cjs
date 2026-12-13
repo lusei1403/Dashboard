@@ -188,6 +188,39 @@ async function swipe(page, el, dx, dy = 0) {
     await c.close();
   }
 
+  if (run('focus')) {
+    console.log('Fokus-Timer');
+    const c = await phoneCtx(); const m = await c.newPage(); watch(m);
+    await m.goto(BASE + '/');
+    const card = m.getByTestId('top-todos').locator('div.group').first();
+    await card.waitFor();
+    const title = (await card.innerText()).split('\n')[0];
+    await card.getByRole('button', { name: 'Fokus starten' }).click();
+    const pill = m.getByTestId('focus-pill');
+    ok(await visible(pill), 'Fokus-Leiste erscheint');
+    ok((await pill.innerText()).includes(title), `zeigt „${title}“`);
+    ok(/2[45]:\d\d/.test(await pill.innerText()), 'zählt von 25:00 herunter: ' + (await pill.innerText()).replace(/\n/g, ' '));
+    const navBox = await m.getByRole('navigation', { name: 'Hauptnavigation' }).boundingBox();
+    const pillBox = await pill.boundingBox();
+    ok(pillBox.y + pillBox.height <= navBox.y + 1, 'liegt über der unteren Leiste');
+    await m.reload();
+    ok(await visible(pill), 'nach Neuladen noch da');
+    await m.getByRole('link', { name: 'To-dos' }).click(); await m.waitForURL('**/todos');
+    ok(await visible(pill), 'bleibt beim Seitenwechsel');
+    await pill.getByRole('button', { name: 'Pause' }).click();
+    const t1 = await pill.innerText(); await m.waitForTimeout(1500);
+    ok((await pill.innerText()) === t1 && (await pill.getByRole('button', { name: 'Weiter' }).count()) === 1, 'Pause hält die Zeit an');
+    await pill.getByRole('button', { name: 'Weiter' }).click();
+    // 40 s vorspulen, damit 1 Minute gebucht wird
+    await m.evaluate(() => { const k = 'dashboard.focus.v1'; const s = JSON.parse(localStorage.getItem(k)); s.startedAt -= 40000; localStorage.setItem(k, JSON.stringify(s)); });
+    await pill.getByRole('button', { name: 'Fokus beenden' }).click();
+    ok(await pill.waitFor({ state: 'hidden', timeout: 3000 }).then(() => true, () => false), 'Stopp → Leiste weg');
+    await m.waitForTimeout(400);
+    const fm = await m.evaluate((t) => JSON.parse(localStorage.getItem('dashboard.db.v1')).todos.find((x) => x.title === t).focusMin, title);
+    ok(fm >= 1, `Fokuszeit gebucht (${fm} min)`);
+    await c.close();
+  }
+
   console.log(errors.length ? 'Konsolenfehler:\n' + errors.join('\n') : 'Keine Konsolenfehler');
   if (errors.length) failed++;
   console.log(failed ? `\n${failed} TEST(S) FEHLGESCHLAGEN` : '\nALLE TESTS BESTANDEN');

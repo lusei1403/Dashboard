@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { AlarmClock, CalendarDays, Clock, Flag, ListChecks, Repeat, StickyNote, Timer } from "lucide-react";
+import { AlarmClock, CalendarDays, Clock, Flag, ListChecks, Play, Repeat, StickyNote, Timer } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { fmtDuration, relativeDayLabel } from "@/lib/date";
 import type { Category, Todo } from "@/lib/data";
@@ -89,6 +89,7 @@ export function TodoCard({
   today,
   onToggle,
   onOpen,
+  onFocus,
   dragging,
   overlay,
   className,
@@ -99,6 +100,8 @@ export function TodoCard({
   today: string;
   onToggle?: (done: boolean, origin?: { x: number; y: number }) => void;
   onOpen?: () => void;
+  /** Zeigt einen Knopf „Fokus starten“ (nur für offene To-dos). */
+  onFocus?: () => void;
   dragging?: boolean;
   overlay?: boolean;
   className?: string;
@@ -152,6 +155,18 @@ export function TodoCard({
           </div>
         )}
       </button>
+      {onFocus && !done && (
+        <button
+          type="button"
+          onClick={onFocus}
+          onPointerDown={(e) => e.stopPropagation()}
+          aria-label="Fokus starten"
+          title="Fokus starten (25 min)"
+          className="-my-1 grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-accent hover:text-primary"
+        >
+          <Play className="size-4" />
+        </button>
+      )}
     </div>
   );
 }

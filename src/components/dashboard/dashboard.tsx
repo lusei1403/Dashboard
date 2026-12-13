@@ -19,6 +19,7 @@ import { NextEvent } from "./next-event";
 import { ProgressRing } from "./progress-ring";
 import { completeWithUndo, postponeWithUndo, toggleDone } from "@/components/todo/complete";
 import { Swipeable } from "@/components/todo/swipeable";
+import { startFocus } from "@/lib/focus";
 
 function greeting(min: number) {
   if (min < 11 * 60) return "Guten Morgen";
@@ -73,6 +74,7 @@ export function Dashboard() {
                     category={catById.get(t.categoryId ?? "")}
                     today={today}
                     onToggle={(d, o) => toggleDone(t.id, d, o)}
+                    onFocus={() => void startFocus(t.id)}
                   />
                 </Swipeable>
               ))

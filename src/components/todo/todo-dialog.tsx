@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Trash2 } from "lucide-react";
+import { Play, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -26,6 +26,7 @@ import {
   type TodoStatus,
 } from "@/lib/data";
 import { cn } from "@/lib/utils";
+import { startFocus } from "@/lib/focus";
 import { RECURRENCE_LABEL } from "@/lib/recurrence";
 import { CategoryDot } from "./category-dot";
 import { SubtaskList } from "./subtask-list";
@@ -238,6 +239,18 @@ export function TodoDialog({
             {todo && (
               <Button type="button" variant="ghost" className="text-destructive sm:mr-auto" onClick={remove}>
                 <Trash2 /> Löschen
+              </Button>
+            )}
+            {todo && todo.status !== "done" && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  void startFocus(todo.id);
+                  onOpenChange(false);
+                }}
+              >
+                <Play /> Fokus starten
               </Button>
             )}
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
