@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { CloudOff, RefreshCw } from "lucide-react";
-import { MISSING_UPDATE, syncStatusStore } from "@/lib/data/cloud-source";
+import { MISSING_UPDATE, syncStatusStore, type SyncStatus } from "@/lib/data/cloud-source";
 import { isCloudConfigured } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
-const SERVER = { pending: 0, syncing: false, online: true };
+const SERVER: SyncStatus = { pending: 0, syncing: false, online: true };
 
 /** Kleiner Hinweis, wenn offline oder Änderungen noch nicht hochgeladen sind. */
 export function SyncIndicator({ className }: { className?: string }) {
